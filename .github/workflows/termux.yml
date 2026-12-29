@@ -3,58 +3,12 @@ on: [push, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  kur:
+  sina:
+    strategy:
+      fail-fast: false
+      matrix:
+        durum: [temiz, ayna, yarim, kopuk]
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
-      - name: Gerçek Termux paketleriyle kur, dene, geri al
-        run: |
-          chmod -R a+rX .
-          docker run --rm --privileged -v "$PWD:/depo:ro" termux/termux-docker:aarch64 bash -ec '
-            cp /depo/termux-padros.sh ~ && cd ~
-            pkg update -y
-            bash termux-padros.sh
-            echo "--- diller"
-            echo "fn main() { println!(\"rust tamam\"); }" > d.rs; rustc d.rs -o d; ./d; cargo --version
-            ruby -e "puts :ruby_tamam"; python -c "print(\"python tamam\")"; pip --version
-            du -sh $PREFIX
-            echo "--- bozuk ae onarılır"
-            printf "bozuk" > $PREFIX/bin/ae; ! ae -V 2>/dev/null
-            bash termux-padros.sh; ae -V
-            curl -fsSLo ~/eski.deb https://github.com/Padrosum/aether-paketler/releases/download/v0.1.0/ae_0.1.0-1_aarch64.deb
-            apt-get install -y --allow-downgrades ~/eski.deb; ae -V
-            bash termux-padros.sh; ae -V; ae -V | grep -q "ae 0.1.1"
-            echo "--- denetim"
-            test -f ~/.hushlogin; test -s ~/.termux/font.ttf
-            readlink ~/.termux/shell | grep fish
-            for k in git gh fzf zoxide eza bat rg fd hx lazygit ssh gawk curl; do command -v $k >/dev/null || { echo "eksik: $k"; exit 1; }; done
-            fish -ic "fish_greeting; padros; gez --surum; yaz deneme" 2>&1 | tee cikti.txt
-            grep -q "hilal 0" cikti.txt; grep -q "WireGuard" cikti.txt; grep -q deneme notlar/*.md
-            ! grep -iE "unknown command|error|bulunamadı" cikti.txt
-            fish -ic "gez --metin padrosum.uk" | head -n 5
-            echo "--- ae"
-            ae -V; ae -Pg | grep -q aether-paketler
-            ae -Sl aether | grep sayac
-            ae -S ae --noconfirm --rebuild
-            ae -Q ae
-            yes "" | fish -ic guncelle 2>&1 | tee guncelle.txt || true
-            grep -q "Aether deposu yenileniyor" guncelle.txt
-            echo "--- geri"
-            bash ~/.termux/termux-padros.sh geri
-            test ! -e ~/.local/bin/gez; test ! -e ~/.config/fish/conf.d/padros.fish; test ! -e ~/.hushlogin
-            echo TAMAM
-          '
-  ayna:
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v4
-      - name: Bozuk paket aynasında kur
-        run: |
-          chmod -R a+rX .
-          docker run --rm --privileged -v "$PWD:/depo:ro" termux/termux-docker:aarch64 bash -ec '
-            export DEBIAN_FRONTEND=noninteractive
-            apt-get update -qq; apt-get -y -qq -o Dpkg::Options::=--force-confnew full-upgrade >/dev/null 2>&1
-            apt-get install -y -qq python >/dev/null 2>&1
-            cp /depo/termux-padros.sh ~
-            bash /depo/.github/bozuk-ayna.sh
-          '
+      - run: chmod -R a+rX . && ./sina.sh ${{ matrix.durum }}

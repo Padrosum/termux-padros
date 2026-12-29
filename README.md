@@ -13,13 +13,24 @@ curl -fLO https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-p
 bash termux-padros.sh
 ```
 
-Sonra Termux'u kapatıp aç. İlk kurulumdan önceki ayarlara dönmek için:
+Sonra Termux'u kapatıp aç. Script önce yarım kalmış kurulumu, bozuk paket aynasını ve eski paketleri düzeltir.
+Bir adım takılırsa ötekiler sürer, sonda neyin eksik kaldığı yazılır. Tekrar çalıştırmak güvenlidir.
+
+Bir şey eksikse:
+
+```sh
+bash ~/.termux/termux-padros.sh durum      # ne eksik, neden
+bash ~/.termux/termux-padros.sh guncelle   # eksikleri tamamla
+```
+
+İlk kurulumdan önceki ayarlara dönmek için:
 
 ```sh
 bash ~/.termux/termux-padros.sh geri
 ```
 
-`geri` paketleri kaldırmaz. Her değişiklik Termux'un ARM Docker ortamında baştan sona kurulup sınanır; gerçek telefonda henüz denenmedi.
+`geri` paketleri kaldırmaz. Rust, Ruby ve Python'u istemiyorsan kurarken `PADROS_DILSIZ=1` ver.
+Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz kurulum, bozuk ayna, yarım kalmış kurulum, internetsiz başlangıç.
 
 ## Ne değiştirir
 
@@ -28,6 +39,8 @@ bash ~/.termux/termux-padros.sh geri
 - `~/.local/bin/gez` olarak Hilal tarayıcısı
 - Rust, Ruby ve Python (ilk kurulumun tamamı yaklaşık 300 MB indirir, 1,6 GB yer kaplar)
 - `ae` paketi ve `~/.config/ae/ayar` (paket deposunun adresi)
+- `$PREFIX/bin/guncelle` komutu
+- Kurulu bütün Termux paketlerini son sürüme yükseltir
 - `~/.hushlogin` ile "Welcome to Termux" yazısını kapatır
 - Eski dosyaları önce `~/.padros-yedek` altına yedekler
 
@@ -47,7 +60,8 @@ bash ~/.termux/termux-padros.sh geri
 | `indir <paket>` | Paket kurar |
 | `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |
 | `ae [ad]` | [ae](https://github.com/Padrosum/aether-paketler): yay benzeri paket yardımcısı, kendi paketlerimiz dahil |
-| `guncelle` | Termux paketlerini ve kendi paketlerimizi (`ae -Syu`), sonra bu depodan kurulumun kendisini günceller |
+| `guncelle` | Script'i, Termux paketlerini ve kendi paketlerimizi yeniler, eksikleri tamamlar |
+| `durum` | Ne kurulu, ne eksik, neden |
 
 ## Kendine göre
 

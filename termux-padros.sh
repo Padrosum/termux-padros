@@ -2,119 +2,178 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Padros'un Termux'u: Luna renkleri, fish, gerçek ay evreli açılış, kısa komutlar.
 #
-#   bash termux-padros.sh        kur (tekrar çalıştırmak güvenli)
-#   bash termux-padros.sh geri   ilk kurulumdan önceki ayarlara dön
-set -euo pipefail
+#   bash termux-padros.sh           kur ya da eksikleri tamamla (tekrar çalıştırmak güvenli)
+#   bash termux-padros.sh guncelle  son sürümü indir, her şeyi yükselt
+#   bash termux-padros.sh durum     ne kurulu, ne eksik
+#   bash termux-padros.sh geri      ilk kurulumdan önceki ayarlara dön
+#
+# Her adım kendi başınadır: biri takılırsa ötekiler sürer, sonda neyin eksik kaldığı yazılır.
+# PADROS_DILSIZ=1 verilirse Rust, Ruby ve Python atlanır.
+set -uo pipefail
 
+SURUM=2.0
+KENDI=https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
+ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
 YEDEK="$HOME/.padros-yedek"
+KOPYA="$HOME/.termux/termux-padros.sh"
+GUNLUK="$HOME/.termux/padros-kurulum.log"
 DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
           .termux/shell .termux/termux-padros.sh .hushlogin
           .config/fish/conf.d/padros.fish .local/bin/gez)
+
+TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api)
+DILLER=(rust ruby python)
+KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python)
+
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
 GEZ_URL=https://github.com/Padrosum/hilal/releases/download/v0.1.0/gez-aarch64
 GEZ_SHA=7228e6dadacfb90442d6a40a7cb9b63530a8fe986a9793e37313845816008268
-AE_URL=https://github.com/Padrosum/aether-paketler/releases/download/v0.1.1/ae_0.1.1-1_aarch64.deb
-AE_SHA=c6167b42b96da35de76b413a8d83c47141f74fb0437413da3c08e0e2a70a1079
+AE_SURUM=0.1.1
+AE_URL=https://github.com/Padrosum/aether-paketler/releases/download/v$AE_SURUM/ae_$AE_SURUM-1
+AE_SHA_aarch64=c6167b42b96da35de76b413a8d83c47141f74fb0437413da3c08e0e2a70a1079
+AE_SHA_x86_64=9e0637e72de28fe658c91a8afeb10e573168d97909baa6cd6fec1aef4414aef1
 AE_DEPO=https://github.com/Padrosum/aether-paketler
 
-de()   { printf '\e[38;2;197;164;255m•\e[0m %s\n' "$*"; }
-uyar() { printf '\e[38;2;255;211;138m!\e[0m %s\n' "$*" >&2; }
+de()    { printf '\e[38;2;197;164;255m•\e[0m %s\n' "$*"; }
+tamam() { printf '  \e[38;2;143;227;180m✓\e[0m %s\n' "$*"; }
+uyar()  { printf '\e[38;2;255;211;138m!\e[0m %s\n' "$*" >&2; }
+
+SORUN=()
+# adim AD KOMUT...: çıktıyı ekrana ve günlüğe yazar, hata olursa not edip sürer.
+adim() {
+  local ad=$1; shift
+  de "$ad"; echo "=== $ad" >> "$GUNLUK"
+  if "$@" 2>&1 </dev/null | tee -a "$GUNLUK"; then return 0; fi
+  uyar "$ad: olmadı, sürdürüyorum."
+  echo "!!! $ad başarısız" >> "$GUNLUK"
+  SORUN+=("$ad"); return 1
+}
+
 # Aether renkleri uyguladıysa o dosya onundur; dokunursak "dışarıdan değişti" der.
 aether_renkte() { [ -e "$HOME/.aether/applied" ]; }
-yenile() { termux-reload-settings || uyar "Termux'u kapatıp aç, ayarlar öyle yüklenir."; }
+yenile() { timeout 10 termux-reload-settings >/dev/null 2>&1 || true; }
+calisir() { command -v "$1" >/dev/null 2>&1; }
+# Dosya sembolik bağlantıysa hedefini ezmemek için önce bağlantıyı kaldır.
+yaz() { mkdir -p "$(dirname "$HOME/$1")" && rm -f "$HOME/$1" && cat > "$HOME/$1"; }
 
-case "${PREFIX:-}" in
-  *com.termux*) ;;
-  *) uyar "Bu script Termux içinde çalışır (Arch'ta değil hocam)."; exit 1 ;;
-esac
+# --- paketler
 
-if [ "${1:-}" = geri ]; then
-  [ -e "$YEDEK/tamam" ] || { uyar "Yedek yok, geri alınacak bir şey bulamadım."; exit 1; }
-  for d in "${DOSYALAR[@]}"; do
-    if [ "$d" = .termux/colors.properties ] && aether_renkte; then
-      uyar "Renkler Aether'de, onlara dokunmadım."
-      continue
-    fi
-    rm -f "$HOME/$d"
-    if [ -e "$YEDEK/$d" ] || [ -L "$YEDEK/$d" ]; then cp -P "$YEDEK/$d" "$HOME/$d"; fi
-  done
-  mv "$YEDEK" "$YEDEK-$(date +%Y%m%d-%H%M%S)"
-  yenile
-  de "Eski ayarlar geri geldi. Paketler ve ~/notlar duruyor. Termux'u yeniden aç."
-  exit 0
-elif [ $# -gt 0 ]; then
-  sed -n '3,6s/^# \{0,1\}//p' "$0"; exit 2
-fi
+apt_() {
+  DEBIAN_FRONTEND=noninteractive apt-get -y -o DPkg::Lock::Timeout=60 \
+    -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
+}
 
-# pkg aynanın yalnız açıldığına bakar; eşitlemesi yarım kalmış ayna "File has unexpected size" verir
-# ve pkg onu saatlerce bırakmaz. O zaman başka ayna, son çare Termux'un ana adresi denenir.
-paket_kur() {
-  local liste="$PREFIX/etc/apt/sources.list" i
-  for i in 1 2; do
-    if pkg install -y "$@"; then return 0; fi
-    uyar "Paket aynası sorunlu olabilir, başkası deneniyor."
-    pkg --check-mirror update || true
-  done
-  if TERMUX_PKG_NO_MIRROR_SELECT=1 pkg install -y "$@"; then return 0; fi
+# Android kurulumu yarıda öldürdüyse apt her seferinde "dpkg was interrupted" der.
+onar() {
+  dpkg --configure -a --force-confdef --force-confold
+  apt_ -f install
+}
+
+# apt bazı indirme hatalarında da 0 döner; listeye gerçekten bakılır.
+liste_saglam() { "$@" && [ -n "$(apt-cache policy fish 2>/dev/null | grep -E 'Candidate: [0-9]')" ]; }
+
+# pkg aynanın yalnız açıldığına bakar. Eşitlemesi yarım kalmış ayna "File has unexpected size" verir.
+listeler() {
+  local l="$PREFIX/etc/apt/sources.list"
+  liste_saglam pkg update && return 0
+  uyar "Paket aynası sorunlu, başkası deneniyor."
+  liste_saglam pkg --check-mirror update && return 0
   uyar "Termux'un ana adresi deneniyor."
-  cp "$liste" "$liste.padros"
-  echo "deb https://packages-cf.termux.dev/apt/termux-main/ stable main" > "$liste"
-  if apt-get update && apt-get install -y "$@"; then rm -f "$liste.padros"; return 0; fi
-  mv "$liste.padros" "$liste"
+  cp "$l" "$l.padros" 2>/dev/null
+  echo "deb $ANA_AYNA stable main" > "$l"
+  liste_saglam apt-get update && return 0
+  [ -e "$l.padros" ] && mv "$l.padros" "$l"
   return 1
 }
 
-de "Paketler (sorarsa onayla)"
-paket_kur fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api || {
-  uyar "Paketler kurulamadı. İnternetini denetle; sürerse yukarıdaki E: ile başlayan satırı gönder."
-  exit 1
+# Toplu kurulum olmazsa tek tek: bir paketin sorunu ötekileri götürmesin.
+paket_kur() {
+  local p kalan=()
+  apt_ install "$@" && return 0
+  apt_ -f install
+  for p; do apt_ install "$p" || kalan+=("$p"); done
+  [ ${#kalan[@]} = 0 ] && return 0
+  echo "Kurulamayan: ${kalan[*]}"; return 1
 }
 
-# ae: yay benzeri paket yardımcısı; bizim depodaki paketleri de kurar ve günceller.
-# Yalnız varlığına değil çalıştığına bak: 0.1.0 bazı telefonlarda "unexpected e_type: 2" veriyordu.
-if ! ae -V >/dev/null 2>&1 || [ "$(ae -V)" = "ae 0.1.0" ]; then
-  if [ "$(uname -m)" != aarch64 ]; then
-    uyar "ae'nin hazır derlemesi yalnız arm64 için kuruluyor."
-  else
-    de "ae paket yardımcısı"
-    deb="$(mktemp -d)"
-    if curl -fL --retry 2 -# -o "$deb/ae.deb" "$AE_URL" &&
-       echo "$AE_SHA  $deb/ae.deb" | sha256sum -c --quiet &&
-       apt-get install -y --reinstall "$deb/ae.deb"; then :; else
-      uyar "ae kurulamadı; guncelle bir sonraki sefere pkg ile sürer."
-    fi
-    rm -rf "$deb"
+diller() {
+  local bos; bos=$(df -Pk "$PREFIX" | awk 'END{print int($4/1024)}')
+  if ! calisir rustc && [ "$bos" -lt 2000 ]; then
+    echo "Yer yetmiyor: $bos MB boş, yaklaşık 2000 MB gerekir."; return 1
   fi
-fi
-# Başka bir depo seçildiyse ona dokunma.
-if ae -V >/dev/null 2>&1 && ! ae -Pg | grep -q '^depo='; then
-  ae --depo "$AE_DEPO" --save && ae -Sya || uyar "Aether deposu ayarlanamadı."
-fi
+  paket_kur "${DILLER[@]}"
+}
 
-mkdir -p "$HOME/.termux" "$HOME/.config/fish/conf.d" "$HOME/.local/bin"
-if [ ! -e "$YEDEK/tamam" ]; then
-  de "Mevcut ayarların yedeği: $YEDEK"
+# indir URL SHA HEDEF: yanına indirip doğrular, yarım dosya çalışanın yerine geçmez.
+indir_dogrula() {
+  curl -fsSL --retry 3 --connect-timeout 20 -o "$3.yeni" "$1" &&
+    echo "$2  $3.yeni" | sha256sum -c --quiet && mv -f "$3.yeni" "$3" && return 0
+  rm -f "$3.yeni"; echo "İnmedi ya da doğrulanamadı: $1"; return 1
+}
+
+ae_kur() {
+  local m sha d r; m=$(dpkg --print-architecture); sha=AE_SHA_$m
+  if [ "$(ae -V 2>/dev/null)" != "ae $AE_SURUM" ] && ! ae_yeni; then
+    [ -n "${!sha-}" ] || { echo "ae bu işlemci için derlenmedi: $m"; return 1; }
+    d=$(mktemp -d)
+    indir_dogrula "${AE_URL}_$m.deb" "${!sha}" "$d/ae.deb" && apt_ install --reinstall "$d/ae.deb"; r=$?
+    rm -rf "$d"; [ $r = 0 ] || return 1
+  fi
+  ae -V || return 1
+  # Başka bir depo seçildiyse ona dokunma.
+  ae -Pg | grep '^depo=' >/dev/null || ae --depo "$AE_DEPO" --save || return 1
+  ae -Sya
+}
+# Kurulu ae çalışıyor ve bu script'in bildiğinden yeniyse eskisini üstüne kurma.
+ae_yeni() {
+  local s; s=$(ae -V 2>/dev/null) || return 1
+  dpkg --compare-versions "${s#ae }" gt "$AE_SURUM"
+}
+
+gez_kur() {
+  local g="$HOME/.local/bin/gez"
+  [ "$(dpkg --print-architecture)" = aarch64 ] || { echo "Hilal yalnız arm64 için derlendi."; return 1; }
+  echo "$GEZ_SHA  $g" | sha256sum -c --status 2>/dev/null && return 0
+  mkdir -p "$HOME/.local/bin" && indir_dogrula "$GEZ_URL" "$GEZ_SHA" "$g" && chmod +x "$g"
+}
+
+font_kur() {
+  [ -e "$YEDEK/font" ] && [ -s "$HOME/.termux/font.ttf" ] && return 0
+  local d r; d=$(mktemp -d)
+  indir_dogrula "$FONT_URL" "$FONT_SHA" "$d/f.tar.xz" &&
+    tar xJf "$d/f.tar.xz" -C "$d" JetBrainsMonoNerdFontMono-Regular.ttf &&
+    yaz .termux/font.ttf < "$d/JetBrainsMonoNerdFontMono-Regular.ttf" && touch "$YEDEK/font"; r=$?
+  rm -rf "$d"; return $r
+}
+
+# --- ayarlar (internet gerekmez)
+
+yedekle() {
+  [ -e "$YEDEK/tamam" ] && return 0
+  local d
+  mkdir -p "$YEDEK" || return 1
   for d in "${DOSYALAR[@]}"; do
     if [ -e "$HOME/$d" ] || [ -L "$HOME/$d" ]; then
-      mkdir -p "$YEDEK/$(dirname "$d")"
-      cp -P "$HOME/$d" "$YEDEK/$d"
+      mkdir -p "$YEDEK/$(dirname "$d")" && cp -P "$HOME/$d" "$YEDEK/$d" || return 1
     fi
   done
-  mkdir -p "$YEDEK"
   touch "$YEDEK/tamam"
-fi
-# Dosya sembolik bağlantıysa hedefini ezmemek için önce bağlantıyı kaldır.
-yaz() { rm -f "$HOME/$1"; cat > "$HOME/$1"; }
+}
 
-yaz .hushlogin </dev/null   # "Welcome to Termux" yazısını kapatır
-# guncelle bu kopyayı depodakiyle karşılaştırır, geri de buradan çalışır.
-if [ -f "$0" ]; then yaz .termux/termux-padros.sh < "$0"; fi
+ayarlar() {
+  # Yedek alınamadıysa hiçbir ayarın üstüne yazma.
+  yedekle || { echo "Yedek alınamadı, ayarlara dokunmadım."; return 1; }
+  if [ -f "$0" ] && ! [ "$0" -ef "$KOPYA" ]; then yaz .termux/termux-padros.sh < "$0" || return 1; fi
+  yaz .hushlogin </dev/null   # "Welcome to Termux" yazısını kapatır
+  # Gerçek komut: fish kurulamasa da bash'te çalışır.
+  printf '#!%s\nexec bash "$HOME/.termux/termux-padros.sh" guncelle\n' "$PREFIX/bin/bash" > "$PREFIX/bin/guncelle" &&
+    chmod 755 "$PREFIX/bin/guncelle" || return 1
+  aether_renkte || renkler || return 1
+  tuslar && fish_ayari
+}
 
-if aether_renkte; then
-  de "Renkler Aether'de, olduğu gibi bıraktım."
-else
-  de "Renkler: Luna"
+renkler() {
   yaz .termux/colors.properties <<'EOF'
 background=#100f21
 foreground=#e2dcff
@@ -136,10 +195,10 @@ color13=#dac4ff
 color14=#a6e6f8
 color15=#f6f3ff
 EOF
-fi
+}
 
-de "Tuş sırası, imleç, kısayollar"
-yaz .termux/termux.properties <<'EOF'
+tuslar() {
+  yaz .termux/termux.properties <<'EOF'
 # termux-padros.sh yazdı; tekrar kurulumda üzerine yazılır.
 use-black-ui = true
 terminal-cursor-style = bar
@@ -168,39 +227,10 @@ shortcut.create-session = ctrl + t
 shortcut.previous-session = ctrl + 1
 shortcut.next-session = ctrl + 2
 EOF
+}
 
-if [ ! -e "$YEDEK/font" ]; then
-  de "Font: JetBrainsMono Nerd Font (6 MB)"
-  tmp="$(mktemp -d)"
-  trap 'rm -rf "$tmp"' EXIT
-  if curl -fL --retry 2 -# -o "$tmp/f.tar.xz" "$FONT_URL" &&
-     echo "$FONT_SHA  $tmp/f.tar.xz" | sha256sum -c --quiet &&
-     tar xJf "$tmp/f.tar.xz" -C "$tmp" JetBrainsMonoNerdFontMono-Regular.ttf; then
-    yaz .termux/font.ttf < "$tmp/JetBrainsMonoNerdFontMono-Regular.ttf"
-    touch "$YEDEK/font"
-  else
-    uyar "Font inmedi; eskisi duruyor, simgeler kutu görünebilir. Sonra yeniden çalıştır."
-  fi
-fi
-
-gez="$HOME/.local/bin/gez"
-if [ "$(uname -m)" != aarch64 ]; then
-  uyar "Hilal'in hazır derlemesi yalnız arm64 için; gez komutu kurulmadı."
-elif ! echo "$GEZ_SHA  $gez" | sha256sum -c --status 2>/dev/null; then
-  de "Hilal tarayıcısı (gez)"
-  # Yanına indirip taşı: yarım ya da bozuk dosya çalışan sürümün yerine geçmesin.
-  if curl -fL --retry 2 -# -o "$gez.yeni" "$GEZ_URL" &&
-     echo "$GEZ_SHA  $gez.yeni" | sha256sum -c --quiet; then
-    chmod +x "$gez.yeni"
-    mv -f "$gez.yeni" "$gez"
-  else
-    rm -f "$gez.yeni"
-    uyar "Hilal inmedi. Sonra şunu çalıştır: bash ~/.termux/termux-padros.sh"
-  fi
-fi
-
-de "fish"
-yaz .config/fish/conf.d/padros.fish <<'EOF'
+fish_ayari() {
+  yaz .config/fish/conf.d/padros.fish <<'EOF'
 # termux-padros.sh yazdı; tekrar kurulumda üzerine yazılır.
 # Kendi eklerini ~/.config/fish/config.fish içine koy, ona dokunulmaz.
 status is-interactive; or exit
@@ -319,40 +349,16 @@ function indir -d 'Paket kur ya da linkteki dosyayı indir'
 end
 
 function guncelle -d 'Paketleri ve bu kurulumu güncelle'
-    pkg update; or pkg --check-mirror update
-    # ae hem Termux paketlerini hem kendi paketlerimizi yükseltir.
-    if ae -V >/dev/null 2>&1
-        ae -Sya
-        ae -Su
-    else
-        pkg upgrade
-    end
-    set -l paket $status
-    set -l yeni (mktemp); or return
-    if not curl -fsSL -o $yeni https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
-        rm -f $yeni
-        echo 'Yeni sürüme bakılamadı, kurulum olduğu gibi duruyor.'; return 1
-    end
-    # Script aynı olsa da yarım kalmış kurulum tamamlanır.
-    set -l eksik
-    set -l gerekli rustc ruby python
-    test (uname -m) = aarch64; and set -a gerekli ae
-    for k in $gerekli
-        command -sq $k; or set -a eksik $k
-    end
-    set -q eksik[1]; and echo "Eksik: $eksik"
-    if not set -q eksik[1]; and cmp -s $yeni ~/.termux/termux-padros.sh
-        rm -f $yeni
-        echo 'termux-padros zaten güncel.'; return $paket
-    end
-    echo 'termux-padros yenileniyor.'
-    bash -n $yeni; and bash $yeni
-    set -l sonuc $status
-    rm -f $yeni
-    test $sonuc -eq 0; or return $sonuc
-    exec fish
+    command guncelle $argv
+    set -l s $status
+    test $s -eq 0; and exec fish
+    return $s
 end
 function güncelle; guncelle; end
+
+function durum -d 'Kurulum sağlam mı, ne eksik'
+    bash ~/.termux/termux-padros.sh durum
+end
 
 function __padros_satir -a en renk simge komut aciklama
     set -l kalan (math $en - 18)
@@ -385,6 +391,7 @@ function padros -d 'Komut listesi'
     __padros_baslik $en 8fe3b4 Sistem ├ ┤
     __padros_satir $en 8fe3b4 \uf019 'indir <ad>' 'paket / dosya'
     __padros_satir $en 8fe3b4 \uf021 guncelle 'her şeyi yenile'
+    __padros_satir $en 8fe3b4 \uf00c durum 'ne eksik, neden'
     __padros_baslik $en 8395fd Git ├ ┤
     __padros_satir $en 8395fd \uf126 'gs  gd' 'durum, fark'
     __padros_satir $en 8395fd \uf0ee 'gp  gpl' 'gönder, çek'
@@ -461,11 +468,115 @@ function fish_greeting
     echo
 end
 EOF
-chsh -s fish
-yenile
+}
 
-de "Rust, Ruby, Python (ilk seferde büyük indirme)"
-paket_kur rust ruby python || uyar "Diller kurulamadı, gerisi hazır. Sonra 'guncelle' yazınca yeniden denenir."
+# --- işler
 
-de "Bitti. Termux'u kapatıp aç, sonra 'padros' yaz."
-de "Beğenmezsen: bash ~/.termux/termux-padros.sh geri"
+durum() {
+  local k y eksik=()
+  echo
+  de "termux-padros $SURUM · $(dpkg --print-architecture) · Android $(getprop ro.build.version.release 2>/dev/null || echo ?) · Termux ${TERMUX_VERSION:-?}"
+  echo "  ayna: $(grep -m1 '^deb' "$PREFIX/etc/apt/sources.list" 2>/dev/null | awk '{print $2}')"
+  echo "  boş yer: $(df -Ph "$PREFIX" | awk 'END{print $4}')"
+  for k in "${KOMUTLAR[@]}"; do
+    y=$(PATH="$HOME/.local/bin:$PATH" command -v "$k") || { eksik+=("$k"); continue; }
+    # Var olması yetmez: açılmayan program da eksiktir.
+    case $k in
+      ae) "$y" -V ;; gez) "$y" --surum ;; ssh) "$y" -V ;; guncelle) [ -s "$KOPYA" ] ;; *) "$y" --version ;;
+    esac </dev/null >/dev/null 2>&1 || eksik+=("$k (açılmıyor)")
+  done
+  [ -s "$HOME/.config/fish/conf.d/padros.fish" ] || eksik+=("fish ayarı")
+  [ "$(readlink "$HOME/.termux/shell")" = "$PREFIX/bin/fish" ] || eksik+=("varsayılan kabuk fish değil")
+  if [ ${#eksik[@]} = 0 ]; then tamam "${#KOMUTLAR[@]} komutun hepsi çalışıyor"; return 0; fi
+  uyar "Eksik: $(printf '%s, ' "${eksik[@]}" | sed 's/, $//')"
+  if [ -s "$GUNLUK" ]; then
+    echo "  Son kurulumdaki hatalar ($GUNLUK):"
+    grep -E '^(E:|!!!|dpkg: error|curl: |hata:|Kurulamayan|İnmedi|Yer yetmiyor|CANNOT|error)' "$GUNLUK" | tail -12 | sed 's/^/    /'
+  fi
+  return 1
+}
+
+kur() {
+  mkdir -p "$HOME/.termux"; : > "$GUNLUK"
+  echo "termux-padros $SURUM $(date '+%F %T')" >> "$GUNLUK"
+  # Ekran kapanınca Android indirmeyi öldürmesin.
+  timeout 5 termux-wake-lock >/dev/null 2>&1; trap 'timeout 5 termux-wake-unlock >/dev/null 2>&1' EXIT
+
+  adim "Ayarlar ve komutlar" ayarlar
+  adim "Yarım kalmış kurulum varsa onar" onar
+  if adim "Paket listeleri" listeler; then
+    # Yeni paketler eski kitaplıklarla açılmaz (CANNOT LINK EXECUTABLE); önce hepsi yükselir.
+    if [ "${1-}" = guncelle ] && [ -t 0 ] && ae -V >/dev/null 2>&1; then
+      de "Termux paketleri"; ae -SuN || SORUN+=("Termux paketleri")
+    else
+      adim "Termux paketleri" apt_ full-upgrade
+    fi
+    adim "Temel paketler" paket_kur "${TEMEL[@]}"
+  fi
+  if adim "ae paket yardımcısı" ae_kur && [ "${1-}" = guncelle ] && [ -t 0 ]; then
+    de "Kendi paketlerimiz"; ae -Sua || SORUN+=("Kendi paketlerimiz")
+  fi
+  adim "Hilal tarayıcısı (gez)" gez_kur
+  adim "Font: JetBrainsMono Nerd Font" font_kur
+  [ -n "${PADROS_DILSIZ-}" ] || adim "Rust, Ruby, Python (ilk seferde büyük indirme)" diller
+  calisir fish && chsh -s fish
+  yenile
+
+  if durum && [ ${#SORUN[@]} = 0 ]; then
+    de "Bitti. Termux'u kapatıp aç, sonra 'padros' yaz."
+    de "Beğenmezsen: bash ~/.termux/termux-padros.sh geri"
+    return 0
+  fi
+  [ ${#SORUN[@]} = 0 ] || uyar "Takılan adımlar: $(printf '%s; ' "${SORUN[@]}")"
+  uyar "Kurulanlar kullanıma hazır. Eksikler için yeniden: guncelle"
+  return 1
+}
+
+guncelle() {
+  local yeni; yeni=$(mktemp) || return 1
+  if curl -fsSL --retry 3 --connect-timeout 20 -o "$yeni" "$KENDI" && [ -s "$yeni" ] && bash -n "$yeni"; then
+    yaz .termux/termux-padros.sh < "$yeni"
+  else
+    uyar "Yeni sürüme bakılamadı, elimdekiyle sürüyorum."
+  fi
+  rm -f "$yeni"
+  exec bash "$KOPYA" kur guncelle
+}
+
+geri() {
+  local d
+  [ -e "$YEDEK/tamam" ] || { uyar "Yedek yok, geri alınacak bir şey bulamadım."; return 1; }
+  for d in "${DOSYALAR[@]}"; do
+    if [ "$d" = .termux/colors.properties ] && aether_renkte; then
+      uyar "Renkler Aether'de, onlara dokunmadım."
+      continue
+    fi
+    rm -f "$HOME/$d"
+    if [ -e "$YEDEK/$d" ] || [ -L "$YEDEK/$d" ]; then cp -P "$YEDEK/$d" "$HOME/$d"; fi
+  done
+  rm -f "$PREFIX/bin/guncelle" "$GUNLUK"
+  mv "$YEDEK" "$YEDEK-$(date +%Y%m%d-%H%M%S)"
+  yenile
+  de "Eski ayarlar geri geldi. Paketler ve ~/notlar duruyor. Termux'u yeniden aç."
+}
+
+ana() {
+  case "${PREFIX:-}" in
+    *com.termux*) ;;
+    *) uyar "Bu script Termux içinde çalışır (Arch'ta değil hocam)."; return 1 ;;
+  esac
+  if ! calisir apt-get || [ "${TERMUX_APP_PACKAGE_MANAGER:-apt}" != apt ]; then
+    uyar "Bu Termux apt yerine ${TERMUX_APP_PACKAGE_MANAGER:-başka bir yönetici} kullanıyor; script apt ister."
+    return 1
+  fi
+  case "${1:-kur}" in
+    kur) kur "${2-}" ;;
+    guncelle) guncelle ;;
+    durum) durum ;;
+    geri) geri ;;
+    *) sed -n '5,8s/^# \{0,1\}//p' "$0"; return 2 ;;
+  esac
+}
+
+# Dosya yarım indiyse hiçbir şey çalışmasın diye her şey işlevlerde, çağrı son satırda.
+ana "$@"
