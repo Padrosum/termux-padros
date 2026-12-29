@@ -14,6 +14,10 @@ jobs:
             cp /depo/termux-padros.sh ~ && cd ~
             pkg update -y
             bash termux-padros.sh
+            echo "--- diller"
+            echo "fn main() { println!(\"rust tamam\"); }" > d.rs; rustc d.rs -o d; ./d; cargo --version
+            ruby -e "puts :ruby_tamam"; python -c "print(\"python tamam\")"; pip --version
+            du -sh $PREFIX
             echo "--- bozuk ae onarılır"
             printf "bozuk" > $PREFIX/bin/ae; ! ae -V 2>/dev/null
             bash termux-padros.sh; ae -V

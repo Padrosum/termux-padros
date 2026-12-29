@@ -26,6 +26,7 @@ bash ~/.termux/termux-padros.sh geri
 - `~/.termux` içinde renkler, font (JetBrainsMono Nerd Font), tuş sırası ve kısayollar
 - `~/.config/fish/conf.d/padros.fish` ve varsayılan kabuk (fish)
 - `~/.local/bin/gez` olarak Hilal tarayıcısı
+- Rust, Ruby ve Python (derleyicileriyle birlikte büyük bir indirme)
 - `ae` paketi ve `~/.config/ae/ayar` (paket deposunun adresi)
 - `~/.hushlogin` ile "Welcome to Termux" yazısını kapatır
 - Eski dosyaları önce `~/.padros-yedek` altına yedekler

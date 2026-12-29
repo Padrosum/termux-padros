@@ -48,7 +48,8 @@ elif [ $# -gt 0 ]; then
 fi
 
 de "Paketler (sorarsa onayla)"
-pkg install -y fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api
+pkg install -y fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api \
+  rust ruby python
 
 mkdir -p "$HOME/.termux" "$HOME/.config/fish/conf.d" "$HOME/.local/bin"
 if [ ! -e "$YEDEK/tamam" ]; then
