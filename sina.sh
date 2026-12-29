@@ -2,7 +2,7 @@
 # Gerçek Termux imajında sınama. ./sina.sh [durum...]  Durumlar ayrı konteynerlerde aynı anda çalışır.
 if [ "${1-}" != ic ]; then
   cd "$(dirname "$0")"; m=$(uname -m); yetki=(); [ $m = aarch64 ] && yetki=(--privileged)
-  [ $# -gt 0 ] || set -- temiz ayna yarim kopuk
+  [ $# -gt 0 ] || set -- temiz ayna yarim kopuk debsiz
   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; declare -A is; son=0
   for g; do
     timeout 420 docker run "${yetki[@]}" --rm -v "$PWD:/depo:ro" termux/termux-docker:$m bash /depo/sina.sh ic $g >"$d/$g" 2>&1 & is[$g]=$!
@@ -62,6 +62,18 @@ yarim) # dpkg yarıda kesilmiş, ae bozuk, bir paket hiç yok
   bekle "başarısızlık gizlenmez" test $r != 0
   bekle "gerisi kuruldu" eksiksiz_dilsiz
   bekle "yarım paket onarıldı" bash -c 'dpkg -s tree | grep -q "install ok installed"'
+  ;;
+debsiz) # apt .deb dosyasını okuyamıyor; sonra dpkg de kuramıyor
+  mkdir ~/k
+  printf '#!%s\nfor a; do case $a in *.deb) echo "E: Could not read meta data from $a" >&2; exit 100;; esac; done\nexec %s "$@"\n' $PREFIX/bin/bash $PREFIX/bin/apt-get > ~/k/apt-get; chmod 755 ~/k/apt-get
+  export PATH=~/k:$PATH PADROS_DILSIZ=1
+  bash termux-padros.sh > c.txt 2>&1; tail -20 c.txt
+  bekle "dpkg ile kuruldu" bash -c 'grep -q "dpkg deneniyor" c.txt && dpkg -s ae | grep -q "install ok installed"'
+  bekle "eksik yok" eksiksiz_dilsiz
+  dpkg -r ae; printf '#!%s\n[ "$1" = -i ] && exit 2\nexec %s "$@"\n' $PREFIX/bin/bash $PREFIX/bin/dpkg > ~/k/dpkg; chmod 755 ~/k/dpkg
+  bash termux-padros.sh > c.txt 2>&1; tail -20 c.txt
+  bekle "yalın program kondu" grep -q "program doğrudan konuyor" c.txt
+  bekle "yine eksik yok" eksiksiz_dilsiz
   ;;
 kopuk) # hiç internet yok: ayarlar ve guncelle yine de kurulur; internet gelince guncelle tamamlar
   cp $PREFIX/etc/apt/sources.list s.yedek

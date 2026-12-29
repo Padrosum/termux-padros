@@ -11,7 +11,7 @@
 # PADROS_DILSIZ=1 verilirse Rust, Ruby ve Python atlanır.
 set -uo pipefail
 
-SURUM=2.0
+SURUM=2.1
 KENDI=https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
 YEDEK="$HOME/.padros-yedek"
@@ -29,10 +29,12 @@ FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBra
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
 GEZ_URL=https://github.com/Padrosum/hilal/releases/download/v0.1.0/gez-aarch64
 GEZ_SHA=7228e6dadacfb90442d6a40a7cb9b63530a8fe986a9793e37313845816008268
-AE_SURUM=0.1.1
-AE_URL=https://github.com/Padrosum/aether-paketler/releases/download/v$AE_SURUM/ae_$AE_SURUM-1
-AE_SHA_aarch64=c6167b42b96da35de76b413a8d83c47141f74fb0437413da3c08e0e2a70a1079
-AE_SHA_x86_64=9e0637e72de28fe658c91a8afeb10e573168d97909baa6cd6fec1aef4414aef1
+AE_SURUM=0.1.2
+AE_URL=https://github.com/Padrosum/aether-paketler/releases/download/v$AE_SURUM
+AE_SHA_aarch64=b459debf912d453000e2dcbbb76f9a5eddb147555ab3618d8eda82906810e7ac
+AE_SHA_x86_64=a2968e81e96e8937a7df2a829f3106e35cd1e92a3300d6efc16770a0486a4f5f
+AE_IKILI_aarch64=1e56c9bd0ba701916eeaf03c237165d3f16eb3f4effff1686fa7526a522bdfb7
+AE_IKILI_x86_64=c30c2f30b253bb156767b8c1133365e9f921f3eeee39f60fad752fd77893c46b
 AE_DEPO=https://github.com/Padrosum/aether-paketler
 
 de()    { printf '\e[38;2;197;164;255m•\e[0m %s\n' "$*"; }
@@ -113,11 +115,19 @@ indir_dogrula() {
 }
 
 ae_kur() {
-  local m sha d r; m=$(dpkg --print-architecture); sha=AE_SHA_$m
+  local m sha ikili d r=1; m=$(dpkg --print-architecture); sha=AE_SHA_$m ikili=AE_IKILI_$m
   if [ "$(ae -V 2>/dev/null)" != "ae $AE_SURUM" ] && ! ae_yeni; then
     [ -n "${!sha-}" ] || { echo "ae bu işlemci için derlenmedi: $m"; return 1; }
     d=$(mktemp -d)
-    indir_dogrula "${AE_URL}_$m.deb" "${!sha}" "$d/ae.deb" && apt_ install --reinstall "$d/ae.deb"; r=$?
+    # Bazı telefonlarda apt sağlam .deb dosyasını okuyamıyor: apt, olmazsa dpkg, olmazsa yalın program.
+    if indir_dogrula "$AE_URL/ae_$AE_SURUM-1_$m.deb" "${!sha}" "$d/ae.deb"; then
+      apt_ install --reinstall "$d/ae.deb" && r=0
+      [ $r = 0 ] || { echo "apt kuramadı, dpkg deneniyor."; dpkg-deb -I "$d/ae.deb"; dpkg -i "$d/ae.deb" && r=0; }
+    fi
+    if [ $r != 0 ]; then
+      echo "Paket kurulamadı, program doğrudan konuyor."
+      indir_dogrula "$AE_URL/ae-$m" "${!ikili}" "$d/ae" && install -m755 "$d/ae" "$PREFIX/bin/ae" && r=0
+    fi
     rm -rf "$d"; [ $r = 0 ] || return 1
   fi
   ae -V || return 1
@@ -490,8 +500,9 @@ durum() {
   if [ ${#eksik[@]} = 0 ]; then tamam "${#KOMUTLAR[@]} komutun hepsi çalışıyor"; return 0; fi
   uyar "Eksik: $(printf '%s, ' "${eksik[@]}" | sed 's/, $//')"
   if [ -s "$GUNLUK" ]; then
-    echo "  Son kurulumdaki hatalar ($GUNLUK):"
-    grep -E '^(E:|!!!|dpkg: error|curl: |hata:|Kurulamayan|İnmedi|Yer yetmiyor|CANNOT|error)' "$GUNLUK" | tail -12 | sed 's/^/    /'
+    echo "  Takılan adımların son satırları ($GUNLUK):"
+    # Hatayı süzmek asıl sebebi gizleyebilir; takılan adımın sonu olduğu gibi gösterilir.
+    awk '/^=== /{n=0} {s[n++]=$0} /^!!! /{for(i=(n>13?n-13:0);i<n;i++) print "    " s[i]}' "$GUNLUK" | tr '\r' '\n' | tail -40
   fi
   return 1
 }

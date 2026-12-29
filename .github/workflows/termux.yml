@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        durum: [temiz, ayna, yarim, kopuk]
+        durum: [temiz, ayna, yarim, kopuk, debsiz]
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
