@@ -11,8 +11,9 @@
 # Her adım kendi başınadır: biri takılırsa ötekiler sürer, sonda neyin eksik kaldığı yazılır.
 # PADROS_DILSIZ=1 verilirse Rust, Ruby ve Python atlanır.
 set -uo pipefail
+umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.2
+SURUM=2.3
 KENDI=https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
 YEDEK="$HOME/.padros-yedek"
@@ -31,12 +32,12 @@ FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBra
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
 GEZ_URL=https://github.com/Padrosum/hilal/releases/download/v0.1.0/gez-aarch64
 GEZ_SHA=7228e6dadacfb90442d6a40a7cb9b63530a8fe986a9793e37313845816008268
-AE_SURUM=0.1.2
+AE_SURUM=0.1.3
 AE_URL=https://github.com/Padrosum/aether-paketler/releases/download/v$AE_SURUM
-AE_SHA_aarch64=b459debf912d453000e2dcbbb76f9a5eddb147555ab3618d8eda82906810e7ac
-AE_SHA_x86_64=a2968e81e96e8937a7df2a829f3106e35cd1e92a3300d6efc16770a0486a4f5f
-AE_IKILI_aarch64=1e56c9bd0ba701916eeaf03c237165d3f16eb3f4effff1686fa7526a522bdfb7
-AE_IKILI_x86_64=c30c2f30b253bb156767b8c1133365e9f921f3eeee39f60fad752fd77893c46b
+AE_SHA_aarch64=143b89a83d0a38a33182039dc0c9fe9d5b6e3de1e6f1e865c56524b2f6245567
+AE_SHA_x86_64=a48a63f5bbecb597c2969848de38b8897bc9b0c128c31dc4385e808871172e17
+AE_IKILI_aarch64=8d4cd13019e8b35ab6febcc4dc8bc7145b9e8a9a8b0c64928b4330fca222da1f
+AE_IKILI_x86_64=1bacc0dd5217e2b8f1395b2aa9aedd33030b6cdcc86632d1fa337bd3e820489b
 AE_DEPO=https://github.com/Padrosum/aether-paketler
 
 de()    { printf '\e[38;2;197;164;255m•\e[0m %s\n' "$*"; }

@@ -30,7 +30,8 @@ bozuk_ayna() { # açılıyor ama paket listesi yanlış boyutta
   echo "deb http://127.0.0.1:8099 stable main" > $PREFIX/etc/apt/sources.list
 }
 case $2 in
-temiz) # yükseltilmemiş, eski paketli Termux
+temiz) # yükseltilmemiş, eski paketli, dosya izinleri sıkı Termux
+  umask 077
   echo 'eski=1' > .termux/termux.properties 2>/dev/null || { mkdir -p .termux; echo 'eski=1' > .termux/termux.properties; }
   bash termux-padros.sh
   bekle "her komut çalışır" eksiksiz
