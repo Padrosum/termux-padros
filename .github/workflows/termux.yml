@@ -39,6 +39,8 @@ jobs:
             ae -Q ae
             yes "" | fish -ic guncelle 2>&1 | tee guncelle.txt || true
             grep -q "Aether deposu yenileniyor" guncelle.txt
+            echo "--- bozuk ayna"
+            bash /depo/.github/bozuk-ayna.sh
             echo "--- geri"
             bash ~/.termux/termux-padros.sh geri
             test ! -e ~/.local/bin/gez; test ! -e ~/.config/fish/conf.d/padros.fish; test ! -e ~/.hushlogin

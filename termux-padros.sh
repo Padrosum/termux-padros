@@ -47,9 +47,50 @@ elif [ $# -gt 0 ]; then
   sed -n '3,6s/^# \{0,1\}//p' "$0"; exit 2
 fi
 
+# pkg aynanın yalnız açıldığına bakar; eşitlemesi yarım kalmış ayna "File has unexpected size" verir
+# ve pkg onu saatlerce bırakmaz. O zaman başka ayna, son çare Termux'un ana adresi denenir.
+paket_kur() {
+  local liste="$PREFIX/etc/apt/sources.list" i
+  for i in 1 2; do
+    if pkg install -y "$@"; then return 0; fi
+    uyar "Paket aynası sorunlu olabilir, başkası deneniyor."
+    pkg --check-mirror update || true
+  done
+  if TERMUX_PKG_NO_MIRROR_SELECT=1 pkg install -y "$@"; then return 0; fi
+  uyar "Termux'un ana adresi deneniyor."
+  cp "$liste" "$liste.padros"
+  echo "deb https://packages-cf.termux.dev/apt/termux-main/ stable main" > "$liste"
+  if apt-get update && apt-get install -y "$@"; then rm -f "$liste.padros"; return 0; fi
+  mv "$liste.padros" "$liste"
+  return 1
+}
+
 de "Paketler (sorarsa onayla)"
-pkg install -y fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api \
-  rust ruby python
+paket_kur fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api || {
+  uyar "Paketler kurulamadı. İnternetini denetle; sürerse yukarıdaki E: ile başlayan satırı gönder."
+  exit 1
+}
+
+# ae: yay benzeri paket yardımcısı; bizim depodaki paketleri de kurar ve günceller.
+# Yalnız varlığına değil çalıştığına bak: 0.1.0 bazı telefonlarda "unexpected e_type: 2" veriyordu.
+if ! ae -V >/dev/null 2>&1 || [ "$(ae -V)" = "ae 0.1.0" ]; then
+  if [ "$(uname -m)" != aarch64 ]; then
+    uyar "ae'nin hazır derlemesi yalnız arm64 için kuruluyor."
+  else
+    de "ae paket yardımcısı"
+    deb="$(mktemp -d)"
+    if curl -fL --retry 2 -# -o "$deb/ae.deb" "$AE_URL" &&
+       echo "$AE_SHA  $deb/ae.deb" | sha256sum -c --quiet &&
+       apt-get install -y --reinstall "$deb/ae.deb"; then :; else
+      uyar "ae kurulamadı; guncelle bir sonraki sefere pkg ile sürer."
+    fi
+    rm -rf "$deb"
+  fi
+fi
+# Başka bir depo seçildiyse ona dokunma.
+if ae -V >/dev/null 2>&1 && ! ae -Pg | grep -q '^depo='; then
+  ae --depo "$AE_DEPO" --save && ae -Sya || uyar "Aether deposu ayarlanamadı."
+fi
 
 mkdir -p "$HOME/.termux" "$HOME/.config/fish/conf.d" "$HOME/.local/bin"
 if [ ! -e "$YEDEK/tamam" ]; then
@@ -156,27 +197,6 @@ elif ! echo "$GEZ_SHA  $gez" | sha256sum -c --status 2>/dev/null; then
     rm -f "$gez.yeni"
     uyar "Hilal inmedi. Sonra şunu çalıştır: bash ~/.termux/termux-padros.sh"
   fi
-fi
-
-# ae: yay benzeri paket yardımcısı; bizim depodaki paketleri de kurar ve günceller.
-# Yalnız varlığına değil çalıştığına bak: 0.1.0 bazı telefonlarda "unexpected e_type: 2" veriyordu.
-if ! ae -V >/dev/null 2>&1 || [ "$(ae -V)" = "ae 0.1.0" ]; then
-  if [ "$(uname -m)" != aarch64 ]; then
-    uyar "ae'nin hazır derlemesi yalnız arm64 için kuruluyor."
-  else
-    de "ae paket yardımcısı"
-    deb="$(mktemp -d)"
-    if curl -fL --retry 2 -# -o "$deb/ae.deb" "$AE_URL" &&
-       echo "$AE_SHA  $deb/ae.deb" | sha256sum -c --quiet &&
-       apt-get install -y --reinstall "$deb/ae.deb"; then :; else
-      uyar "ae kurulamadı; guncelle bir sonraki sefere pkg ile sürer."
-    fi
-    rm -rf "$deb"
-  fi
-fi
-# Başka bir depo seçildiyse ona dokunma.
-if ae -V >/dev/null 2>&1 && ! ae -Pg | grep -q '^depo='; then
-  ae --depo "$AE_DEPO" --save && ae -Sya || uyar "Aether deposu ayarlanamadı."
 fi
 
 de "fish"
@@ -299,9 +319,11 @@ function indir -d 'Paket kur ya da linkteki dosyayı indir'
 end
 
 function guncelle -d 'Paketleri ve bu kurulumu güncelle'
+    pkg update; or pkg --check-mirror update
     # ae hem Termux paketlerini hem kendi paketlerimizi yükseltir.
     if ae -V >/dev/null 2>&1
-        ae -Syu
+        ae -Sya
+        ae -Su
     else
         pkg upgrade
     end
@@ -311,7 +333,15 @@ function guncelle -d 'Paketleri ve bu kurulumu güncelle'
         rm -f $yeni
         echo 'Yeni sürüme bakılamadı, kurulum olduğu gibi duruyor.'; return 1
     end
-    if cmp -s $yeni ~/.termux/termux-padros.sh
+    # Script aynı olsa da yarım kalmış kurulum tamamlanır.
+    set -l eksik
+    set -l gerekli rustc ruby python
+    test (uname -m) = aarch64; and set -a gerekli ae
+    for k in $gerekli
+        command -sq $k; or set -a eksik $k
+    end
+    set -q eksik[1]; and echo "Eksik: $eksik"
+    if not set -q eksik[1]; and cmp -s $yeni ~/.termux/termux-padros.sh
         rm -f $yeni
         echo 'termux-padros zaten güncel.'; return $paket
     end
@@ -432,7 +462,10 @@ function fish_greeting
 end
 EOF
 chsh -s fish
-
 yenile
+
+de "Rust, Ruby, Python (ilk seferde büyük indirme)"
+paket_kur rust ruby python || uyar "Diller kurulamadı, gerisi hazır. Sonra 'guncelle' yazınca yeniden denenir."
+
 de "Bitti. Termux'u kapatıp aç, sonra 'padros' yaz."
 de "Beğenmezsen: bash ~/.termux/termux-padros.sh geri"
