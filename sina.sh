@@ -16,9 +16,11 @@ cd ~; cp /depo/termux-padros.sh .
 S=.termux/termux-padros.sh arm=; [ "$(uname -m)" = aarch64 ] && arm=1
 L=$PREFIX/var/lib/apt/lists
 bekle() { local ad=$1; shift; if "$@"; then echo "ok   $ad"; else echo "HATA $ad"; exit 1; fi; }
+# fastfetch Android'in sistem kütüphanelerini ister, imajda yoklar: burada kurulu olması yeter, açılması telefonda görülür.
+eksikler() { bash $S durum > d.txt 2>&1; cat d.txt >&2; grep -q 'termux-padros [0-9]' d.txt || echo 'durum çalışmadı'; grep 'Eksik:' d.txt | sed 's/.*Eksik: //; s/, /\n/g' | grep -vxF 'fastfetch (açılmıyor)'; }
 # x86'da gez yoktur; geri kalan eksik olmamalı.
-eksiksiz() { bash $S durum > d.txt 2>&1; cat d.txt; [ -n "$arm" ] && { grep -q 'hepsi çalışıyor' d.txt; return; }; grep -qx '.*Eksik: gez' d.txt; }
-eksiksiz_dilsiz() { bash $S durum > d.txt 2>&1; cat d.txt; grep -E '(^|[ ,])Eksik:' d.txt | sed 's/.*Eksik: //; s/, /\n/g' | grep -vxE 'gez|rustc|cargo|ruby|python|paylas' | { ! grep .; }; }
+eksiksiz() { ! eksikler | grep -vx "$([ -n "$arm" ] || echo gez)" | grep .; }
+eksiksiz_dilsiz() { ! eksikler | grep -vxE 'gez|rustc|cargo|ruby|python|paylas' | grep .; }
 bozuk_ayna() { # açılıyor ama paket listesi yanlış boyutta
   local w a u; w=$(mktemp -d) a=$(dpkg --print-architecture); mkdir -p $w/dists/stable/main/binary-$a
   cp "$(ls $L/*InRelease | head -1)" $w/dists/stable/InRelease; cp $w/dists/stable/InRelease $w/dists/stable/Release
