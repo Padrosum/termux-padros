@@ -46,3 +46,7 @@ Selamdaki adı değiştirmek için script'te `, Padros` geçen yerleri düzenle.
 ```
 01-01 Mutlu yıllar!
 ```
+
+## Lisans
+
+GPL-3.0-or-later. Ayrıntı: [LICENSE](LICENSE). JetBrainsMono Nerd Font ayrıca indirilir ve kendi lisansına tabidir.

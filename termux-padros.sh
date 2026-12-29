@@ -1,4 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Padros'un Termux'u: Luna renkleri, fish, gerçek ay evreli açılış, kısa komutlar.
 #
 #   bash termux-padros.sh        kur (tekrar çalıştırmak güvenli)
@@ -37,7 +38,7 @@ if [ "${1:-}" = geri ]; then
   de "Eski ayarlar geri geldi. Paketler ve ~/notlar duruyor. Termux'u yeniden aç."
   exit 0
 elif [ $# -gt 0 ]; then
-  sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 2
+  sed -n '3,6s/^# \{0,1\}//p' "$0"; exit 2
 fi
 
 de "Paketler (sorarsa onayla)"
