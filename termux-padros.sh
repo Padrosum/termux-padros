@@ -9,9 +9,11 @@ set -euo pipefail
 YEDEK="$HOME/.padros-yedek"
 DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
           .termux/shell .termux/termux-padros.sh .hushlogin
-          .config/fish/conf.d/padros.fish)
+          .config/fish/conf.d/padros.fish .local/bin/gez)
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
+GEZ_URL=https://github.com/Padrosum/hilal/releases/download/v0.1.0/gez-aarch64
+GEZ_SHA=7228e6dadacfb90442d6a40a7cb9b63530a8fe986a9793e37313845816008268
 
 de()   { printf '\e[38;2;197;164;255m•\e[0m %s\n' "$*"; }
 uyar() { printf '\e[38;2;255;211;138m!\e[0m %s\n' "$*" >&2; }
@@ -45,7 +47,7 @@ fi
 de "Paketler (sorarsa onayla)"
 pkg install -y fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api
 
-mkdir -p "$HOME/.termux" "$HOME/.config/fish/conf.d"
+mkdir -p "$HOME/.termux" "$HOME/.config/fish/conf.d" "$HOME/.local/bin"
 if [ ! -e "$YEDEK/tamam" ]; then
   de "Mevcut ayarların yedeği: $YEDEK"
   for d in "${DOSYALAR[@]}"; do
@@ -136,6 +138,22 @@ if [ ! -e "$YEDEK/font" ]; then
   fi
 fi
 
+gez="$HOME/.local/bin/gez"
+if [ "$(uname -m)" != aarch64 ]; then
+  uyar "Hilal'in hazır derlemesi yalnız arm64 için; gez komutu kurulmadı."
+elif ! echo "$GEZ_SHA  $gez" | sha256sum -c --status 2>/dev/null; then
+  de "Hilal tarayıcısı (gez)"
+  # Yanına indirip taşı: yarım ya da bozuk dosya çalışan sürümün yerine geçmesin.
+  if curl -fL --retry 2 -# -o "$gez.yeni" "$GEZ_URL" &&
+     echo "$GEZ_SHA  $gez.yeni" | sha256sum -c --quiet; then
+    chmod +x "$gez.yeni"
+    mv -f "$gez.yeni" "$gez"
+  else
+    rm -f "$gez.yeni"
+    uyar "Hilal inmedi. Sonra şunu çalıştır: bash ~/.termux/termux-padros.sh"
+  fi
+fi
+
 de "fish"
 yaz .config/fish/conf.d/padros.fish <<'EOF'
 # termux-padros.sh yazdı; tekrar kurulumda üzerine yazılır.
@@ -143,6 +161,7 @@ yaz .config/fish/conf.d/padros.fish <<'EOF'
 status is-interactive; or exit
 
 set -gx EDITOR hx
+fish_add_path -gP ~/.local/bin
 set -g fish_color_command c5a4ff
 set -g fish_color_param e2dcff
 set -g fish_color_quote 8fe3b4
@@ -301,6 +320,7 @@ function padros -d 'Komut listesi'
     __padros_baslik $en ffd38a Günlük ├ ┤
     __padros_satir $en ffd38a \uf040 'yaz [metin]' 'hızlı not'
     __padros_satir $en ffd38a \uf017 'odak [dk]' 'odak sayacı'
+    __padros_satir $en ffd38a \uf0ac 'gez [adres]' 'Hilal tarayıcı'
     __padros_satir $en ffd38a \uf132 vpn "WireGuard'ı aç"
     __padros_baslik $en 8fe3b4 Sistem ├ ┤
     __padros_satir $en 8fe3b4 \uf019 'indir <ad>' 'paket / dosya'

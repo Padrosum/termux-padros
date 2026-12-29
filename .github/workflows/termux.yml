@@ -1,0 +1,29 @@
+name: termux
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  kur:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerçek Termux paketleriyle kur, dene, geri al
+        run: |
+          chmod -R a+rX .
+          docker run --rm --privileged -v "$PWD:/depo:ro" termux/termux-docker:aarch64 bash -ec '
+            cp /depo/termux-padros.sh ~ && cd ~
+            pkg update -y
+            bash termux-padros.sh
+            echo "--- denetim"
+            test -f ~/.hushlogin; test -s ~/.termux/font.ttf
+            readlink ~/.termux/shell | grep fish
+            for k in git gh fzf zoxide eza bat rg fd hx lazygit ssh gawk curl; do command -v $k >/dev/null || { echo "eksik: $k"; exit 1; }; done
+            fish -ic "fish_greeting; padros; gez --surum; yaz deneme" 2>&1 | tee cikti.txt
+            grep -q "hilal 0" cikti.txt; grep -q "WireGuard" cikti.txt; grep -q deneme notlar/*.md
+            ! grep -iE "unknown command|error|bulunamadı" cikti.txt
+            fish -ic "gez --metin padrosum.uk" | head -n 5
+            echo "--- geri"
+            bash ~/.termux/termux-padros.sh geri
+            test ! -e ~/.local/bin/gez; test ! -e ~/.config/fish/conf.d/padros.fish; test ! -e ~/.hushlogin
+            echo TAMAM
+          '

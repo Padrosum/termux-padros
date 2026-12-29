@@ -25,6 +25,7 @@ bash ~/.termux/termux-padros.sh geri
 
 - `~/.termux` içinde renkler, font (JetBrainsMono Nerd Font), tuş sırası ve kısayollar
 - `~/.config/fish/conf.d/padros.fish` ve varsayılan kabuk (fish)
+- `~/.local/bin/gez` olarak Hilal tarayıcısı
 - `~/.hushlogin` ile "Welcome to Termux" yazısını kapatır
 - Eski dosyaları önce `~/.padros-yedek` altına yedekler
 
@@ -39,6 +40,7 @@ bash ~/.termux/termux-padros.sh geri
 | `cek [ad]` | GitHub depolarından birini seçip indirir |
 | `yaz [metin]` | `~/notlar` içine hızlı not |
 | `odak [dk]` | Odak sayacı (bildirim için Termux:API uygulaması gerekir) |
+| `gez [adres ya da arama]` | [Hilal](https://github.com/Padrosum/hilal) okuma tarayıcısı (arm64) |
 | `vpn` | WireGuard uygulamasını açar |
 | `indir <paket>` | Paket kurar |
 | `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |
