@@ -30,6 +30,8 @@ bash ~/.termux/termux-padros.sh geri
 
 ## Komutlar
 
+![padros komutunun paneli](komutlar.png)
+
 | Komut | İş |
 |---|---|
 | `padros` | Komut listesi |

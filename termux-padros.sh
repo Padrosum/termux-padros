@@ -275,16 +275,43 @@ function guncelle -d 'Paketleri ve bu kurulumu güncelle'
 end
 function güncelle; guncelle; end
 
+function __padros_satir -a en renk simge komut aciklama
+    set -l kalan (math $en - 18)
+    set_color 4a4570; echo -n ' │ '
+    set_color $renk; echo -n "$simge "
+    set_color e2dcff; echo -n (string pad -r -w 12 -- $komut)
+    set_color 9a93c4; echo -n (string shorten -m $kalan -- $aciklama | string pad -r -w $kalan)
+    set_color 4a4570; echo ' │'
+end
+
+function __padros_baslik -a en renk ad sol sag
+    set_color 4a4570; echo -n " $sol─ "
+    set_color -o $renk; echo -n $ad
+    set_color normal; set_color 4a4570
+    echo (string repeat -n (math $en - 5 - (string length -V -- $ad)) ─)$sag | string replace -r '^' ' '
+end
+
 function padros -d 'Komut listesi'
-    echo '  p [ad]       ~/Projects içinde projeye atla
-  cek [ad]     GitHub deposunu indir
-  yaz [metin]  ~/notlar/ içine hızlı not
-  odak [dk]    odak sayacı
-  vpn          WireGuard uygulaması
-  indir <ad>   paket kur; link verirsen dosyayı indir
-  guncelle     paketleri ve bu kurulumu güncelle
-  cd [parça]   zoxide: gittiğin yeri hatırlar
-  gs gd gp lg  masaüstündeki git kısaltmaları'
+    set -l en (math min 46, $COLUMNS - 2)
+    echo
+    __padros_baslik $en c5a4ff ' P A D R O S' ╭ ╮
+    __padros_satir $en c5a4ff \uf07b 'p [ad]' 'projeye atla'
+    __padros_satir $en c5a4ff \uf09b 'cek [ad]' 'GitHub deposu'
+    __padros_satir $en c5a4ff \uf14e 'cd [parça]' 'akıllı geçiş'
+    __padros_baslik $en ffd38a Günlük ├ ┤
+    __padros_satir $en ffd38a \uf040 'yaz [metin]' 'hızlı not'
+    __padros_satir $en ffd38a \uf017 'odak [dk]' 'odak sayacı'
+    __padros_satir $en ffd38a \uf132 vpn "WireGuard'ı aç"
+    __padros_baslik $en 8fe3b4 Sistem ├ ┤
+    __padros_satir $en 8fe3b4 \uf019 'indir <ad>' 'paket / dosya'
+    __padros_satir $en 8fe3b4 \uf021 guncelle 'her şeyi yenile'
+    __padros_baslik $en 8395fd Git ├ ┤
+    __padros_satir $en 8395fd \uf126 'gs  gd' 'durum, fark'
+    __padros_satir $en 8395fd \uf0ee 'gp  gpl' 'gönder, çek'
+    __padros_satir $en 8395fd \uf120 lg 'lazygit'
+    set_color 4a4570; echo " ╰"(string repeat -n (math $en - 2) ─)"╯"
+    set_color normal
+    echo
 end
 
 function fish_greeting
