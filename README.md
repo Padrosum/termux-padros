@@ -19,7 +19,7 @@ Sonra Termux'u kapatıp aç. İlk kurulumdan önceki ayarlara dönmek için:
 bash ~/.termux/termux-padros.sh geri
 ```
 
-`geri` paketleri kaldırmaz. Taklit bir Termux ortamında sınandı, gerçek telefonda henüz denenmedi.
+`geri` paketleri kaldırmaz. Her değişiklik Termux'un ARM Docker ortamında baştan sona kurulup sınanır; gerçek telefonda henüz denenmedi.
 
 ## Ne değiştirir
 
