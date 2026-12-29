@@ -14,6 +14,9 @@ FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBra
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
 GEZ_URL=https://github.com/Padrosum/hilal/releases/download/v0.1.0/gez-aarch64
 GEZ_SHA=7228e6dadacfb90442d6a40a7cb9b63530a8fe986a9793e37313845816008268
+AE_URL=https://github.com/Padrosum/aether-paketler/releases/download/v0.1.0/ae_0.1.0-1_aarch64.deb
+AE_SHA=5eac48d8a68c6aafc79c7b688379c45aec3ebfa246cb4fe8777aaa97efa312ac
+AE_DEPO=https://github.com/Padrosum/aether-paketler
 
 de()   { printf '\e[38;2;197;164;255m•\e[0m %s\n' "$*"; }
 uyar() { printf '\e[38;2;255;211;138m!\e[0m %s\n' "$*" >&2; }
@@ -154,6 +157,26 @@ elif ! echo "$GEZ_SHA  $gez" | sha256sum -c --status 2>/dev/null; then
   fi
 fi
 
+# ae: yay benzeri paket yardımcısı; bizim depodaki paketleri de kurar ve günceller.
+if ! command -v ae >/dev/null; then
+  if [ "$(uname -m)" != aarch64 ]; then
+    uyar "ae'nin hazır derlemesi yalnız arm64 için kuruluyor."
+  else
+    de "ae paket yardımcısı"
+    deb="$(mktemp -d)"
+    if curl -fL --retry 2 -# -o "$deb/ae.deb" "$AE_URL" &&
+       echo "$AE_SHA  $deb/ae.deb" | sha256sum -c --quiet &&
+       apt-get install -y "$deb/ae.deb"; then :; else
+      uyar "ae kurulamadı; guncelle bir sonraki sefere pkg ile sürer."
+    fi
+    rm -rf "$deb"
+  fi
+fi
+# Başka bir depo seçildiyse ona dokunma.
+if command -v ae >/dev/null && ! ae -Pg | grep -q '^depo='; then
+  ae --depo "$AE_DEPO" --save && ae -Sya || uyar "Aether deposu ayarlanamadı."
+fi
+
 de "fish"
 yaz .config/fish/conf.d/padros.fish <<'EOF'
 # termux-padros.sh yazdı; tekrar kurulumda üzerine yazılır.
@@ -274,7 +297,12 @@ function indir -d 'Paket kur ya da linkteki dosyayı indir'
 end
 
 function guncelle -d 'Paketleri ve bu kurulumu güncelle'
-    pkg upgrade
+    # ae hem Termux paketlerini hem kendi paketlerimizi yükseltir.
+    if ae -V >/dev/null 2>&1
+        ae -Syu
+    else
+        pkg upgrade
+    end
     set -l paket $status
     set -l yeni (mktemp); or return
     if not curl -fsSL -o $yeni https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh

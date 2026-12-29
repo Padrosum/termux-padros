@@ -26,6 +26,7 @@ bash ~/.termux/termux-padros.sh geri
 - `~/.termux` içinde renkler, font (JetBrainsMono Nerd Font), tuş sırası ve kısayollar
 - `~/.config/fish/conf.d/padros.fish` ve varsayılan kabuk (fish)
 - `~/.local/bin/gez` olarak Hilal tarayıcısı
+- `ae` paketi ve `~/.config/ae/ayar` (paket deposunun adresi)
 - `~/.hushlogin` ile "Welcome to Termux" yazısını kapatır
 - Eski dosyaları önce `~/.padros-yedek` altına yedekler
 
@@ -44,7 +45,8 @@ bash ~/.termux/termux-padros.sh geri
 | `vpn` | WireGuard uygulamasını açar |
 | `indir <paket>` | Paket kurar |
 | `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |
-| `guncelle` | Paketleri, sonra bu depodan kurulumun kendisini günceller |
+| `ae [ad]` | [ae](https://github.com/Padrosum/aether-paketler): yay benzeri paket yardımcısı, kendi paketlerimiz dahil |
+| `guncelle` | Termux paketlerini ve kendi paketlerimizi (`ae -Syu`), sonra bu depodan kurulumun kendisini günceller |
 
 ## Kendine göre
 
