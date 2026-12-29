@@ -64,6 +64,7 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `guncelle` | Script'i, Termux paketlerini ve kendi paketlerimizi yeniler, eksikleri tamamlar |
 | `isim [ad]` | Selamdaki adı değiştirir |
 | `durum` | Ne kurulu, ne eksik, neden |
+| `fastfetch` | Cihaz, sistem, işlemci, bellek, depolama, paket sayısı, kabuk, açık kalma süresi |
 
 ## Kendine göre
 

@@ -57,7 +57,9 @@ P
   fish -ic fish_greeting > g.txt 2>&1
   bekle "selam adla" grep -q ", Ayşe Nur" g.txt
   bash $S isim Deniz >/dev/null; bekle "isim değişir" test "$(cat .config/padros/isim)" = Deniz
+  bekle "fastfetch ayarı kondu" grep -q Depolama .config/fastfetch/config.jsonc
   bash $S geri
+  bekle "geri: fastfetch ayarı gitti" test ! -e .config/fastfetch/config.jsonc
   bekle "geri: eski ayar döndü" grep -qx eski=1 .termux/termux.properties
   bekle "geri: komutlar gitti" test ! -e $PREFIX/bin/guncelle -a ! -e .config/fish/conf.d/padros.fish -a ! -e .hushlogin
   ;;
@@ -93,7 +95,7 @@ debsiz) # apt .deb dosyasını okuyamıyor; sonra dpkg de kuramıyor
   bekle "yine eksik yok" eksiksiz_dilsiz
   ;;
 kopuk) # hiç internet yok: ayarlar ve guncelle yine de kurulur; internet gelince guncelle tamamlar
-  cp $PREFIX/etc/apt/sources.list s.yedek
+  cp $PREFIX/etc/apt/sources.list s.yedek; mkdir -p .config/fastfetch; echo '{ }' > .config/fastfetch/config.jsonc
   export https_proxy=http://127.0.0.1:9 http_proxy=http://127.0.0.1:9
   PADROS_DILSIZ=1 bash termux-padros.sh > c.txt 2>&1; r=$?; tail -15 c.txt
   unset https_proxy http_proxy
@@ -102,5 +104,6 @@ kopuk) # hiç internet yok: ayarlar ve guncelle yine de kurulur; internet gelinc
   # Yayındaki değil, sınanan sürüm insin.
   curl() { :; }; mkdir -p ~/k; printf '#!%s\nfor a; do case $a in */termux-padros/main/*) while [ $# -gt 0 ]; do [ "$1" = -o ] && exec cp /depo/termux-padros.sh "$2"; shift; done;; esac; done\nexec %s "$@"\n' $PREFIX/bin/bash $PREFIX/bin/curl > ~/k/curl; chmod 755 ~/k/curl; unset -f curl
   PATH=~/k:$PATH PADROS_DILSIZ=1 guncelle; bekle "guncelle tamamladı" eksiksiz_dilsiz
+  bekle "kişisel fastfetch ayarı durur" grep -qx "{ }" .config/fastfetch/config.jsonc
   ;;
 esac

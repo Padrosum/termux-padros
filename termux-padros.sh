@@ -13,20 +13,21 @@
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.3
+SURUM=2.4
 KENDI=https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
 YEDEK="$HOME/.padros-yedek"
 KOPYA="$HOME/.termux/termux-padros.sh"
 GUNLUK="$HOME/.termux/padros-kurulum.log"
+FETCH="$HOME/.config/fastfetch/config.jsonc"
 ISIM="$HOME/.config/padros/isim"   # yalnız bu cihazda durur
 DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
           .termux/shell .termux/termux-padros.sh .hushlogin
           .config/fish/conf.d/padros.fish .local/bin/gez)
 
-TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api)
+TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api fastfetch)
 DILLER=(rust ruby python)
-KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas)
+KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas fastfetch)
 
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
@@ -185,7 +186,41 @@ ayarlar() {
   printf '#!%s\nexec bash "$HOME/.termux/termux-padros.sh" guncelle\n' "$PREFIX/bin/bash" > "$PREFIX/bin/guncelle" &&
     chmod 755 "$PREFIX/bin/guncelle" || return 1
   aether_renkte || renkler || return 1
-  tuslar && fish_ayari
+  tuslar && fish_ayari && fetch_ayari
+}
+
+# Kendi yazdığımız dosyayı ilk satırından tanırız; kullanıcının ayarına dokunulmaz.
+fetch_bizim() { head -1 "$FETCH" 2>/dev/null | grep 'termux-padros.sh yazdı' >/dev/null; }
+fetch_ayari() {
+  [ ! -e "$FETCH" ] && [ ! -L "$FETCH" ] || fetch_bizim || return 0
+  yaz .config/fastfetch/config.jsonc <<'EOF'
+// termux-padros.sh yazdı, kurulumda yenilenir. Kendin değiştireceksen bu satırı sil, bir daha dokunulmaz.
+{
+  "logo": {
+    "source": "android_small",
+    "position": "top",
+    "color": { "1": "38;2;197;164;255" },
+    "padding": { "top": 1, "left": 2 }
+  },
+  "display": {
+    "separator": "",
+    "color": { "keys": "38;2;131;149;253", "output": "38;2;226;220;255" },
+    "key": { "width": 12, "paddingLeft": 2 },
+    "size": { "binaryPrefix": "jedec", "ndigits": 1 }
+  },
+  "modules": [
+    { "type": "host", "key": "Cihaz", "format": "{name}" },
+    { "type": "os", "key": "Sistem", "format": "Android {version-id}" },
+    { "type": "cpu", "key": "İşlemci", "format": "{name}" },
+    { "type": "memory", "key": "Bellek", "format": "{used} / {total}" },
+    { "type": "disk", "key": "Depolama", "folders": "/storage/emulated", "format": "{size-used} / {size-total}" },
+    { "type": "packages", "key": "Paket", "format": "{all}" },
+    { "type": "shell", "key": "Kabuk", "format": "{pretty-name} {version}" },
+    { "type": "uptime", "key": "Açık", "format": "{days} gün {hours} sa {minutes} dk" },
+    "break"
+  ]
+}
+EOF
 }
 
 renkler() {
@@ -418,6 +453,7 @@ function padros -d 'Komut listesi'
     __padros_satir $en 8fe3b4 \uf019 'indir <ad>' 'paket / dosya'
     __padros_satir $en 8fe3b4 \uf021 guncelle 'her şeyi yenile'
     __padros_satir $en 8fe3b4 \uf00c durum 'ne eksik, neden'
+    __padros_satir $en 8fe3b4 \uf129 fastfetch 'cihaz bilgisi'
     __padros_baslik $en 8395fd Git ├ ┤
     __padros_satir $en 8395fd \uf126 'gs  gd' 'durum, fark'
     __padros_satir $en 8395fd \uf0ee 'gp  gpl' 'gönder, çek'
@@ -608,6 +644,7 @@ geri() {
     if [ -e "$YEDEK/$d" ] || [ -L "$YEDEK/$d" ]; then cp -P "$YEDEK/$d" "$HOME/$d"; fi
   done
   rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM"
+  fetch_bizim && rm -f "$FETCH"
   mv "$YEDEK" "$YEDEK-$(date +%Y%m%d-%H%M%S)"
   yenile
   de "Eski ayarlar geri geldi. Paketler ve ~/notlar duruyor. Termux'u yeniden aç."
