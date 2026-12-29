@@ -25,7 +25,8 @@ bozuk_ayna() { # açılıyor ama paket listesi yanlış boyutta
   local w a u; w=$(mktemp -d) a=$(dpkg --print-architecture); mkdir -p $w/dists/stable/main/binary-$a
   cp "$(ls $L/*InRelease | head -1)" $w/dists/stable/InRelease; cp $w/dists/stable/InRelease $w/dists/stable/Release
   for u in "" .gz .bz2 .xz; do echo bozuk > $w/dists/stable/main/binary-$a/Packages$u; done
-  (cd $w; exec python -m http.server 8099 >/dev/null 2>&1) & sunucu=$!
+  (cd $w; exec python -c 'import socket, http.server as h; socket.getfqdn = str   # ters DNS sorgusu bazı ağlarda takılır
+h.test(h.SimpleHTTPRequestHandler, h.ThreadingHTTPServer, port=8099)' >/dev/null 2>&1) & sunucu=$!
   for u in $(seq 30); do curl -fsI http://127.0.0.1:8099/dists/stable/Release >/dev/null 2>&1 && break; sleep 1; done
   rm -rf $L/*Packages* $L/*InRelease $PREFIX/etc/termux/chosen_mirrors
   printf 'WEIGHT=1\nMAIN="http://127.0.0.1:8099"\n' > $PREFIX/etc/termux/chosen_mirrors
@@ -42,6 +43,15 @@ temiz) # yükseltilmemiş, eski paketli, dosya izinleri sıkı Termux
   fish -ic "fish_greeting; padros; durum; yaz deneme" > c.txt 2>&1; cat c.txt
   bekle "panel" grep -q WireGuard c.txt
   bekle "fish hatasız" bash -c '! grep -iE "unknown command|error|bulunamadı" c.txt'
+  bekle "varsayılan düzenleyici nvim" test "$(fish -ic 'echo $EDITOR' 2>/dev/null | tail -1)" = nvim
+  tema() { nvim --headless "+lua io.write(vim.g.colors_name or 'yok')" +q 2>&1; }
+  bekle "nvim mehtap ile açılır" test "$(tema)" = mehtap
+  mehtap kapat; (source <(sed '$d' termux-padros.sh); mehtap_kur) >/dev/null 2>&1
+  bekle "kapatılan tema geri açılmaz" test "$(tema)" = yok
+  mehtap ac >/dev/null
+  timeout 60 tor --SocksPort auto --DataDirectory ~/tv > tor.txt 2>&1 & t=$!
+  for u in $(seq 55); do grep -q '100%' tor.txt && break; sleep 1; done; kill $t
+  bekle "tor bağlanır" grep -q '100%' tor.txt
   bekle "kendi depomuz" bash -c 'ae -Sl aether | grep -q sayac'
   bekle "ad yokken selam sade" bash -c '! grep -qE "(İyi|Günaydın)[^,]*, " c.txt'
   python - <<'P'
@@ -62,6 +72,7 @@ P
   bekle "fastfetch ayarı kondu" grep -q Depolama .config/fastfetch/config.jsonc
   bash $S geri
   bekle "geri: fastfetch ayarı gitti" test ! -e .config/fastfetch/config.jsonc
+  bekle "geri: tema kapandı" test "$(tema)" = yok
   bekle "geri: eski ayar döndü" grep -qx eski=1 .termux/termux.properties
   bekle "geri: komutlar gitti" test ! -e $PREFIX/bin/guncelle -a ! -e .config/fish/conf.d/padros.fish -a ! -e .hushlogin
   ;;

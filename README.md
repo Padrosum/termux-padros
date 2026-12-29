@@ -40,6 +40,8 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 - Rust, Ruby ve Python (ilk kurulumun tamamı yaklaşık 300 MB indirir, 1,6 GB yer kaplar)
 - `ae` paketi ve `~/.config/ae/ayar` (paket deposunun adresi)
 - `$PREFIX/bin/guncelle` komutu
+- Neovim ve [mehtap](https://github.com/Padrosum/aether-paketler/tree/main/mehtap) teması; varsayılan düzenleyici `nvim` olur. Tema bir kez açılır, `mehtap kapat` dersen `guncelle` onu yeniden açmaz
+- Tor: `gez` siteleri onun üstünden açar
 - Kurulu bütün Termux paketlerini son sürüme yükseltir
 - `~/.hushlogin` ile "Welcome to Termux" yazısını kapatır
 - Eski dosyaları önce `~/.padros-yedek` altına yedekler
@@ -55,7 +57,7 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `cek [ad]` | GitHub depolarından birini seçip indirir |
 | `yaz [metin]` | `~/notlar` içine hızlı not |
 | `odak [dk]` | Odak sayacı (bildirim için Termux:API uygulaması gerekir) |
-| `gez [adres ya da arama]` | [Hilal](https://github.com/Padrosum/hilal) okuma tarayıcısı (arm64) |
+| `gez [adres ya da arama]` | [Hilal](https://github.com/Padrosum/hilal) okuma tarayıcısı (arm64). Tor üstünden açar; `gez --torsuz` bir kez, `gez --tor kapat` kalıcı kapatır |
 | `paylas <dosya>` | Dosya ya da klasörü aynı Wi-Fi'daki cihazlara QR kodla açar |
 | `vpn` | WireGuard uygulamasını açar |
 | `indir <paket>` | Paket kurar |

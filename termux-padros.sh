@@ -13,7 +13,7 @@
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.4
+SURUM=2.5
 KENDI=https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
 YEDEK="$HOME/.padros-yedek"
@@ -21,18 +21,20 @@ KOPYA="$HOME/.termux/termux-padros.sh"
 GUNLUK="$HOME/.termux/padros-kurulum.log"
 FETCH="$HOME/.config/fastfetch/config.jsonc"
 ISIM="$HOME/.config/padros/isim"   # yalnız bu cihazda durur
+MEHTAP="$HOME/.config/padros/mehtap-acildi"
 DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
           .termux/shell .termux/termux-padros.sh .hushlogin
           .config/fish/conf.d/padros.fish .local/bin/gez)
 
-TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api fastfetch)
+TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd neovim helix lazygit openssh gawk xz-utils curl termux-api fastfetch
+       tor libandroid-execinfo)   # tor paketi bu kitaplığı istemeyi unutuyor, onsuz açılmaz
 DILLER=(rust ruby python)
-KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas fastfetch)
+KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor)
 
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
-GEZ_URL=https://github.com/Padrosum/hilal/releases/download/v0.1.0/gez-aarch64
-GEZ_SHA=7228e6dadacfb90442d6a40a7cb9b63530a8fe986a9793e37313845816008268
+GEZ_URL=https://github.com/Padrosum/hilal/releases/download/v0.2.0/gez-aarch64
+GEZ_SHA=87468a94eecd1a59220b3a9f03de2741c97c659b0a7e72f0b3e6abc6e8a34f6c
 AE_SURUM=0.1.3
 AE_URL=https://github.com/Padrosum/aether-paketler/releases/download/v$AE_SURUM
 AE_SHA_aarch64=143b89a83d0a38a33182039dc0c9fe9d5b6e3de1e6f1e865c56524b2f6245567
@@ -146,6 +148,15 @@ ae_yeni() {
 }
 
 paylas_kur() { ae -S aether/paylas --needed --noconfirm; }
+
+# Tema yalnız bir kez açılır: sonradan "mehtap kapat" diyenin seçimi korunur.
+mehtap_kur() {
+  ae -S aether/mehtap --needed --noconfirm || return 1
+  [ -e "$MEHTAP" ] && return 0
+  mkdir -p "$(dirname "$MEHTAP")"
+  mehtap ac || echo "Kendi mehtap.lua dosyan var, ona dokunulmadı."
+  : > "$MEHTAP"
+}
 
 gez_kur() {
   local g="$HOME/.local/bin/gez"
@@ -285,7 +296,8 @@ fish_ayari() {
 # Kendi eklerini ~/.config/fish/config.fish içine koy, ona dokunulmaz.
 status is-interactive; or exit
 
-set -gx EDITOR hx
+set -gx EDITOR nvim
+set -gx VISUAL nvim
 fish_add_path -gP ~/.local/bin
 set -g fish_color_command c5a4ff
 set -g fish_color_param e2dcff
@@ -355,7 +367,7 @@ function yaz -d 'Hızlı not; metinsiz çalışırsa bugünün notunu açar'
         echo "- "(date +%H:%M)" $argv" >>$f
         and echo ' yazıldı'
     else
-        hx $f
+        nvim $f
     end
 end
 
@@ -446,7 +458,7 @@ function padros -d 'Komut listesi'
     __padros_baslik $en ffd38a Günlük ├ ┤
     __padros_satir $en ffd38a \uf040 'yaz [metin]' 'hızlı not'
     __padros_satir $en ffd38a \uf017 'odak [dk]' 'odak sayacı'
-    __padros_satir $en ffd38a \uf0ac 'gez [adres]' 'Hilal tarayıcı'
+    __padros_satir $en ffd38a \uf0ac 'gez [adres]' 'Tor üstünden gezin'
     __padros_satir $en ffd38a \uf1e0 'paylas <ad>' 'QR ile paylaş'
     __padros_satir $en ffd38a \uf132 vpn "WireGuard'ı aç"
     __padros_baslik $en 8fe3b4 Sistem ├ ┤
@@ -567,7 +579,7 @@ durum() {
     y=$(PATH="$HOME/.local/bin:$PATH" command -v "$k") || { eksik+=("$k"); continue; }
     # Var olması yetmez: açılmayan program da eksiktir.
     case $k in
-      ae) "$y" -V ;; gez) "$y" --surum ;; ssh) "$y" -V ;; guncelle) [ -s "$KOPYA" ] ;; *) "$y" --version ;;
+      ae) "$y" -V ;; gez) "$y" --surum ;; ssh) "$y" -V ;; mehtap) "$y" -h ;; guncelle) [ -s "$KOPYA" ] ;; *) "$y" --version ;;
     esac </dev/null >/dev/null 2>&1 || eksik+=("$k (açılmıyor)")
   done
   [ -s "$HOME/.config/fish/conf.d/padros.fish" ] || eksik+=("fish ayarı")
@@ -605,6 +617,7 @@ kur() {
     de "Kendi paketlerimiz"; ae -Sua || SORUN+=("Kendi paketlerimiz")
   fi
   adim "Hilal tarayıcısı (gez)" gez_kur
+  ! calisir nvim || adim "mehtap (Neovim teması)" mehtap_kur
   adim "Font: JetBrainsMono Nerd Font" font_kur
   [ -n "${PADROS_DILSIZ-}" ] || adim "Rust, Ruby, Python (ilk seferde büyük indirme)" diller
   ! calisir ruby || adim "paylas (QR ile dosya paylaşma)" paylas_kur
@@ -643,7 +656,8 @@ geri() {
     rm -f "$HOME/$d"
     if [ -e "$YEDEK/$d" ] || [ -L "$YEDEK/$d" ]; then cp -P "$YEDEK/$d" "$HOME/$d"; fi
   done
-  rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM"
+  ! calisir mehtap || mehtap kapat
+  rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM" "$MEHTAP"
   fetch_bizim && rm -f "$FETCH"
   mv "$YEDEK" "$YEDEK-$(date +%Y%m%d-%H%M%S)"
   yenile
