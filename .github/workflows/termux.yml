@@ -39,10 +39,22 @@ jobs:
             ae -Q ae
             yes "" | fish -ic guncelle 2>&1 | tee guncelle.txt || true
             grep -q "Aether deposu yenileniyor" guncelle.txt
-            echo "--- bozuk ayna"
-            bash /depo/.github/bozuk-ayna.sh
             echo "--- geri"
             bash ~/.termux/termux-padros.sh geri
             test ! -e ~/.local/bin/gez; test ! -e ~/.config/fish/conf.d/padros.fish; test ! -e ~/.hushlogin
             echo TAMAM
+          '
+  ayna:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bozuk paket aynasında kur
+        run: |
+          chmod -R a+rX .
+          docker run --rm --privileged -v "$PWD:/depo:ro" termux/termux-docker:aarch64 bash -ec '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq; apt-get -y -qq -o Dpkg::Options::=--force-confnew full-upgrade >/dev/null 2>&1
+            apt-get install -y -qq python >/dev/null 2>&1
+            cp /depo/termux-padros.sh ~
+            bash /depo/.github/bozuk-ayna.sh
           '

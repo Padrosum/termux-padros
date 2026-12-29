@@ -8,7 +8,7 @@ cd "$w"; python -m http.server 8099 >/dev/null 2>&1 & s=$!
 trap 'kill $s' EXIT
 sleep 1; cd ~
 boz() {
-  apt-get remove -y ae >/dev/null; rm -f "$L"/*Packages* "$L"/*InRelease
+  dpkg -r ae >/dev/null 2>&1 || true; rm -f "$L"/*Packages* "$L"/*InRelease
   rm -rf $PREFIX/etc/termux/chosen_mirrors
   printf 'WEIGHT=1\nMAIN="http://127.0.0.1:8099"\n' > $PREFIX/etc/termux/chosen_mirrors
   echo "deb http://127.0.0.1:8099 stable main" > $PREFIX/etc/apt/sources.list
@@ -21,6 +21,6 @@ boz
 echo "yeni script:"; bash termux-padros.sh > c.txt 2>&1 || { tail -40 c.txt; exit 1; }
 grep '•\|!' c.txt; ae -V
 rm -rf $PREFIX/etc/termux/chosen_mirrors
-apt-get remove -y ae >/dev/null
+dpkg -r ae >/dev/null
 echo "guncelle eksik ae'yi tamamlar:"; cp termux-padros.sh ~/.termux/termux-padros.sh
 yes "" | fish -ic guncelle > c.txt 2>&1 || true; grep "Eksik: ae" c.txt; ae -V
