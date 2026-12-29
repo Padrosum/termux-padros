@@ -56,16 +56,18 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `yaz [metin]` | `~/notlar` içine hızlı not |
 | `odak [dk]` | Odak sayacı (bildirim için Termux:API uygulaması gerekir) |
 | `gez [adres ya da arama]` | [Hilal](https://github.com/Padrosum/hilal) okuma tarayıcısı (arm64) |
+| `paylas <dosya>` | Dosya ya da klasörü aynı Wi-Fi'daki cihazlara QR kodla açar |
 | `vpn` | WireGuard uygulamasını açar |
 | `indir <paket>` | Paket kurar |
 | `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |
 | `ae [ad]` | [ae](https://github.com/Padrosum/aether-paketler): yay benzeri paket yardımcısı, kendi paketlerimiz dahil |
 | `guncelle` | Script'i, Termux paketlerini ve kendi paketlerimizi yeniler, eksikleri tamamlar |
+| `isim [ad]` | Selamdaki adı değiştirir |
 | `durum` | Ne kurulu, ne eksik, neden |
 
 ## Kendine göre
 
-Selamdaki adı değiştirmek için script'te `, Padros` geçen yerleri düzenle. `guncelle` yeni sürüm bulunca script'teki değişikliklerinin üzerine yazar; kalıcı eklerini `~/.config/fish/config.fish` içine koy. Açılışta özel gün mesajı için `~/.config/ozel-gunler` dosyasına satır ekle:
+Kurulum adını sorar, selamda onu kullanır. Ad yalnız telefonda (`~/.config/padros/isim`) durur; `isim Yeni Ad` ile değişir. `guncelle` yeni sürüm bulunca script'teki değişikliklerinin üzerine yazar; kalıcı eklerini `~/.config/fish/config.fish` içine koy. Açılışta özel gün mesajı için `~/.config/ozel-gunler` dosyasına satır ekle:
 
 ```
 01-01 Mutlu yıllar!

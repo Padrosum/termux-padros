@@ -18,7 +18,7 @@ L=$PREFIX/var/lib/apt/lists
 bekle() { local ad=$1; shift; if "$@"; then echo "ok   $ad"; else echo "HATA $ad"; exit 1; fi; }
 # x86'da gez yoktur; geri kalan eksik olmamalı.
 eksiksiz() { bash $S durum > d.txt 2>&1; cat d.txt; [ -n "$arm" ] && { grep -q 'hepsi çalışıyor' d.txt; return; }; grep -qx '.*Eksik: gez' d.txt; }
-eksiksiz_dilsiz() { bash $S durum > d.txt 2>&1; cat d.txt; grep -E '(^|[ ,])Eksik:' d.txt | sed 's/.*Eksik: //; s/, /\n/g' | grep -vxE 'gez|rustc|cargo|ruby|python' | { ! grep .; }; }
+eksiksiz_dilsiz() { bash $S durum > d.txt 2>&1; cat d.txt; grep -E '(^|[ ,])Eksik:' d.txt | sed 's/.*Eksik: //; s/, /\n/g' | grep -vxE 'gez|rustc|cargo|ruby|python|paylas' | { ! grep .; }; }
 bozuk_ayna() { # açılıyor ama paket listesi yanlış boyutta
   local w a u; w=$(mktemp -d) a=$(dpkg --print-architecture); mkdir -p $w/dists/stable/main/binary-$a
   cp "$(ls $L/*InRelease | head -1)" $w/dists/stable/InRelease; cp $w/dists/stable/InRelease $w/dists/stable/Release
@@ -40,6 +40,22 @@ temiz) # yükseltilmemiş, eski paketli Termux
   bekle "panel" grep -q WireGuard c.txt
   bekle "fish hatasız" bash -c '! grep -iE "unknown command|error|bulunamadı" c.txt'
   bekle "kendi depomuz" bash -c 'ae -Sl aether | grep -q sayac'
+  bekle "ad yokken selam sade" bash -c '! grep -qE "(İyi|Günaydın)[^,]*, " c.txt'
+  python - <<'P'
+import os, pty, sys
+p, f = pty.fork()
+if p == 0: os.execvp("bash", ["bash", ".termux/termux-padros.sh", "isim"])
+o = b""
+while "Adın ne".encode() not in o: o += os.read(f, 1000)
+os.write(f, "  Ay\\şe Nur \n".encode())
+try:
+    while True: o += os.read(f, 1000)
+except OSError: pass
+P
+  bekle "isim sorulur ve kaydedilir" test "$(cat .config/padros/isim)" = "Ayşe Nur"
+  fish -ic fish_greeting > g.txt 2>&1
+  bekle "selam adla" grep -q ", Ayşe Nur" g.txt
+  bash $S isim Deniz >/dev/null; bekle "isim değişir" test "$(cat .config/padros/isim)" = Deniz
   bash $S geri
   bekle "geri: eski ayar döndü" grep -qx eski=1 .termux/termux.properties
   bekle "geri: komutlar gitti" test ! -e $PREFIX/bin/guncelle -a ! -e .config/fish/conf.d/padros.fish -a ! -e .hushlogin

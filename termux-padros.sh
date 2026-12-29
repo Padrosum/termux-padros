@@ -5,25 +5,27 @@
 #   bash termux-padros.sh           kur ya da eksikleri tamamla (tekrar çalıştırmak güvenli)
 #   bash termux-padros.sh guncelle  son sürümü indir, her şeyi yükselt
 #   bash termux-padros.sh durum     ne kurulu, ne eksik
+#   bash termux-padros.sh isim AD   selamdaki adı değiştir
 #   bash termux-padros.sh geri      ilk kurulumdan önceki ayarlara dön
 #
 # Her adım kendi başınadır: biri takılırsa ötekiler sürer, sonda neyin eksik kaldığı yazılır.
 # PADROS_DILSIZ=1 verilirse Rust, Ruby ve Python atlanır.
 set -uo pipefail
 
-SURUM=2.1
+SURUM=2.2
 KENDI=https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
 YEDEK="$HOME/.padros-yedek"
 KOPYA="$HOME/.termux/termux-padros.sh"
 GUNLUK="$HOME/.termux/padros-kurulum.log"
+ISIM="$HOME/.config/padros/isim"   # yalnız bu cihazda durur
 DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
           .termux/shell .termux/termux-padros.sh .hushlogin
           .config/fish/conf.d/padros.fish .local/bin/gez)
 
 TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd helix lazygit openssh gawk xz-utils curl termux-api)
 DILLER=(rust ruby python)
-KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python)
+KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas)
 
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
@@ -140,6 +142,8 @@ ae_yeni() {
   local s; s=$(ae -V 2>/dev/null) || return 1
   dpkg --compare-versions "${s#ae }" gt "$AE_SURUM"
 }
+
+paylas_kur() { ae -S aether/paylas --needed --noconfirm; }
 
 gez_kur() {
   local g="$HOME/.local/bin/gez"
@@ -335,7 +339,7 @@ function odak -d 'Odak sayacı, dakika (varsayılan 25)'
     or return
     printf '\r   %s dakika doldu.\a\n' $dk
     # Termux:API uygulaması yoksa komut beklemede kalabilir, arkada dursun.
-    type -q termux-notification; and termux-notification -t 'Odak bitti' -c "$dk dakika doldu, Padros." --vibrate 400,200,400 >/dev/null 2>&1 &
+    type -q termux-notification; and termux-notification -t 'Odak bitti' -c "$dk dakika doldu$(__padros_ek)." --vibrate 400,200,400 >/dev/null 2>&1 &
 end
 
 function vpn -d 'WireGuard uygulamasını aç'
@@ -370,6 +374,16 @@ function durum -d 'Kurulum sağlam mı, ne eksik'
     bash ~/.termux/termux-padros.sh durum
 end
 
+function isim -d 'Selamdaki adı değiştir'
+    bash ~/.termux/termux-padros.sh isim $argv
+end
+
+function __padros_ek -d 'Adı ", Ad" biçiminde verir; ad yoksa boş'
+    set -l ad
+    test -r ~/.config/padros/isim; and read ad <~/.config/padros/isim
+    test -n "$ad"; and echo ", $ad"
+end
+
 function __padros_satir -a en renk simge komut aciklama
     set -l kalan (math $en - 18)
     set_color 4a4570; echo -n ' │ '
@@ -397,6 +411,7 @@ function padros -d 'Komut listesi'
     __padros_satir $en ffd38a \uf040 'yaz [metin]' 'hızlı not'
     __padros_satir $en ffd38a \uf017 'odak [dk]' 'odak sayacı'
     __padros_satir $en ffd38a \uf0ac 'gez [adres]' 'Hilal tarayıcı'
+    __padros_satir $en ffd38a \uf1e0 'paylas <ad>' 'QR ile paylaş'
     __padros_satir $en ffd38a \uf132 vpn "WireGuard'ı aç"
     __padros_baslik $en 8fe3b4 Sistem ├ ┤
     __padros_satir $en 8fe3b4 \uf019 'indir <ad>' 'paket / dosya'
@@ -439,7 +454,8 @@ function fish_greeting
     set -l soz (string split '|' -- (random choice $sozler))
 
     # Ay, bugünkü gerçek evresiyle çizilir (ortalama kavuşum ayı, sapma yarım günü bulabilir).
-    LC_ALL=C.UTF-8 gawk -v simdi=(date +%s) -v en=$COLUMNS -v selam="$selam, Padros" \
+    set -l ek (__padros_ek)
+    LC_ALL=C.UTF-8 gawk -v simdi=(date +%s) -v en=$COLUMNS -v selam="$selam$ek" \
         -v tarih="$tarih" -v ozel="$ozel" -v yer=(df -h ~ | awk 'END{print $4}') '
     function renk(r,g,b,k) { return sprintf("\033[%d;2;%d;%d;%dm", k, r, g, b) }
     function nokta(x,y,k,   u,v,w,c,t) {
@@ -480,6 +496,28 @@ end
 EOF
 }
 
+# --- isim
+
+isim_yaz() {
+  local ad=${1//[[:cntrl:]\\]/}
+  ad="${ad#"${ad%%[![:space:]]*}"}"; ad="${ad%"${ad##*[![:space:]]}"}"
+  mkdir -p "$(dirname "$ISIM")" && printf '%s\n' "${ad:0:24}" > "$ISIM"
+}
+
+# Klavye /dev/tty'den okunur: "curl ... | bash" ile kurulurken de sorabilsin.
+isim_sor() {
+  local ad
+  { : < /dev/tty; } 2>/dev/null || return 1
+  printf '\e[38;2;197;164;255m•\e[0m Adın ne? (boş bırakırsan selamda ad olmaz) ' > /dev/tty
+  IFS= read -r ad < /dev/tty || return 1
+  isim_yaz "$ad"
+}
+
+isim() {
+  if [ $# -gt 0 ]; then isim_yaz "$*"; else isim_sor; fi || { uyar "İsim kaydedilemedi."; return 1; }
+  ad=$(cat "$ISIM"); de "${ad:+Merhaba $ad. }Selam bir sonraki açılışta değişir."
+}
+
 # --- işler
 
 durum() {
@@ -513,6 +551,8 @@ kur() {
   # Ekran kapanınca Android indirmeyi öldürmesin.
   timeout 5 termux-wake-lock >/dev/null 2>&1; trap 'timeout 5 termux-wake-unlock >/dev/null 2>&1' EXIT
 
+  # Yalnız ilk kurulumda, uzun işler başlamadan sorulur.
+  [ -e "$ISIM" ] || isim_sor
   adim "Ayarlar ve komutlar" ayarlar
   adim "Yarım kalmış kurulum varsa onar" onar
   if adim "Paket listeleri" listeler; then
@@ -530,6 +570,7 @@ kur() {
   adim "Hilal tarayıcısı (gez)" gez_kur
   adim "Font: JetBrainsMono Nerd Font" font_kur
   [ -n "${PADROS_DILSIZ-}" ] || adim "Rust, Ruby, Python (ilk seferde büyük indirme)" diller
+  ! calisir ruby || adim "paylas (QR ile dosya paylaşma)" paylas_kur
   calisir fish && chsh -s fish
   yenile
 
@@ -565,7 +606,7 @@ geri() {
     rm -f "$HOME/$d"
     if [ -e "$YEDEK/$d" ] || [ -L "$YEDEK/$d" ]; then cp -P "$YEDEK/$d" "$HOME/$d"; fi
   done
-  rm -f "$PREFIX/bin/guncelle" "$GUNLUK"
+  rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM"
   mv "$YEDEK" "$YEDEK-$(date +%Y%m%d-%H%M%S)"
   yenile
   de "Eski ayarlar geri geldi. Paketler ve ~/notlar duruyor. Termux'u yeniden aç."
@@ -584,8 +625,9 @@ ana() {
     kur) kur "${2-}" ;;
     guncelle) guncelle ;;
     durum) durum ;;
+    isim) shift; isim "$@" ;;
     geri) geri ;;
-    *) sed -n '5,8s/^# \{0,1\}//p' "$0"; return 2 ;;
+    *) sed -n '5,9s/^# \{0,1\}//p' "$0"; return 2 ;;
   esac
 }
 
