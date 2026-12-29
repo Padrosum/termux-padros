@@ -14,6 +14,9 @@ jobs:
             cp /depo/termux-padros.sh ~ && cd ~
             pkg update -y
             bash termux-padros.sh
+            echo "--- bozuk ae onarılır"
+            printf "bozuk" > $PREFIX/bin/ae; ! ae -V 2>/dev/null
+            bash termux-padros.sh; ae -V
             echo "--- denetim"
             test -f ~/.hushlogin; test -s ~/.termux/font.ttf
             readlink ~/.termux/shell | grep fish
