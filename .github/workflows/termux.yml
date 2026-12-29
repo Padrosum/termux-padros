@@ -17,6 +17,9 @@ jobs:
             echo "--- bozuk ae onarılır"
             printf "bozuk" > $PREFIX/bin/ae; ! ae -V 2>/dev/null
             bash termux-padros.sh; ae -V
+            curl -fsSLo ~/eski.deb https://github.com/Padrosum/aether-paketler/releases/download/v0.1.0/ae_0.1.0-1_aarch64.deb
+            apt-get install -y --allow-downgrades ~/eski.deb; ae -V
+            bash termux-padros.sh; ae -V; ae -V | grep -q "ae 0.1.1"
             echo "--- denetim"
             test -f ~/.hushlogin; test -s ~/.termux/font.ttf
             readlink ~/.termux/shell | grep fish

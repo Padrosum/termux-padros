@@ -167,7 +167,7 @@ if ! ae -V >/dev/null 2>&1 || [ "$(ae -V)" = "ae 0.1.0" ]; then
     deb="$(mktemp -d)"
     if curl -fL --retry 2 -# -o "$deb/ae.deb" "$AE_URL" &&
        echo "$AE_SHA  $deb/ae.deb" | sha256sum -c --quiet &&
-       apt-get install -y "$deb/ae.deb"; then :; else
+       apt-get install -y --reinstall "$deb/ae.deb"; then :; else
       uyar "ae kurulamadı; guncelle bir sonraki sefere pkg ile sürer."
     fi
     rm -rf "$deb"
