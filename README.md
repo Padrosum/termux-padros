@@ -1,0 +1,48 @@
+# termux-padros
+
+Tek dosyalık Termux kurulumu: Luna renkleri, fish, ay evreli açılış ve kısa komutlar.
+
+![Açılış ekranı](acilis.png)
+
+## Kurulum
+
+Termux içinde:
+
+```sh
+curl -fLO https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
+bash termux-padros.sh
+```
+
+Sonra Termux'u kapatıp aç. İlk kurulumdan önceki ayarlara dönmek için:
+
+```sh
+bash termux-padros.sh geri
+```
+
+`geri` paketleri kaldırmaz. Taklit bir Termux ortamında sınandı, gerçek telefonda henüz denenmedi.
+
+## Ne değiştirir
+
+- `~/.termux` içinde renkler, font (JetBrainsMono Nerd Font), tuş sırası ve kısayollar
+- `~/.config/fish/conf.d/padros.fish` ve varsayılan kabuk (fish)
+- Eski dosyaları önce `~/.padros-yedek` altına yedekler
+
+## Komutlar
+
+| Komut | İş |
+|---|---|
+| `padros` | Komut listesi |
+| `p [ad]` | `~/Projects` içinde projeye atlar |
+| `cek [ad]` | GitHub depolarından birini seçip indirir |
+| `yaz [metin]` | `~/notlar` içine hızlı not |
+| `odak [dk]` | Odak sayacı (bildirim için Termux:API uygulaması gerekir) |
+| `vpn` | WireGuard uygulamasını açar |
+| `guncelle` | Paketleri günceller |
+
+## Kendine göre
+
+Selamdaki adı değiştirmek için script'te `, Padros` geçen yerleri düzenle. Açılışta özel gün mesajı için `~/.config/ozel-gunler` dosyasına satır ekle:
+
+```
+01-01 Mutlu yıllar!
+```
