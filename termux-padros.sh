@@ -8,7 +8,8 @@ set -euo pipefail
 
 YEDEK="$HOME/.padros-yedek"
 DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
-          .termux/shell .config/fish/conf.d/padros.fish)
+          .termux/shell .termux/termux-padros.sh .hushlogin
+          .config/fish/conf.d/padros.fish)
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
 
@@ -58,6 +59,10 @@ if [ ! -e "$YEDEK/tamam" ]; then
 fi
 # Dosya sembolik bağlantıysa hedefini ezmemek için önce bağlantıyı kaldır.
 yaz() { rm -f "$HOME/$1"; cat > "$HOME/$1"; }
+
+yaz .hushlogin </dev/null   # "Welcome to Termux" yazısını kapatır
+# guncelle bu kopyayı depodakiyle karşılaştırır, geri de buradan çalışır.
+if [ -f "$0" ]; then yaz .termux/termux-padros.sh < "$0"; fi
 
 if aether_renkte; then
   de "Renkler Aether'de, olduğu gibi bıraktım."
@@ -233,9 +238,42 @@ function vpn -d 'WireGuard uygulamasını aç'
     am start -n com.wireguard.android/.activity.MainActivity >/dev/null
 end
 
-function guncelle -d 'Bütün paketleri güncelle'
-    pkg upgrade
+function indir -d 'Paket kur ya da linkteki dosyayı indir'
+    if not set -q argv[1]
+        echo 'indir <paket...>  ya da  indir <https://link>'; return 2
+    end
+    if string match -qr '^https?://' -- $argv[1]
+        set -l yer ~/storage/downloads
+        test -d $yer; or set yer ~
+        for u in $argv
+            curl -fL -# -OJ --output-dir $yer -- $u; or return
+        end
+        echo "İndi: $yer"
+    else
+        pkg install $argv
+    end
 end
+
+function guncelle -d 'Paketleri ve bu kurulumu güncelle'
+    pkg upgrade
+    set -l paket $status
+    set -l yeni (mktemp); or return
+    if not curl -fsSL -o $yeni https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
+        rm -f $yeni
+        echo 'Yeni sürüme bakılamadı, kurulum olduğu gibi duruyor.'; return 1
+    end
+    if cmp -s $yeni ~/.termux/termux-padros.sh
+        rm -f $yeni
+        echo 'termux-padros zaten güncel.'; return $paket
+    end
+    echo 'termux-padros yenileniyor.'
+    bash -n $yeni; and bash $yeni
+    set -l sonuc $status
+    rm -f $yeni
+    test $sonuc -eq 0; or return $sonuc
+    exec fish
+end
+function güncelle; guncelle; end
 
 function padros -d 'Komut listesi'
     echo '  p [ad]       ~/Projects içinde projeye atla
@@ -243,7 +281,8 @@ function padros -d 'Komut listesi'
   yaz [metin]  ~/notlar/ içine hızlı not
   odak [dk]    odak sayacı
   vpn          WireGuard uygulaması
-  guncelle     paketleri güncelle
+  indir <ad>   paket kur; link verirsen dosyayı indir
+  guncelle     paketleri ve bu kurulumu güncelle
   cd [parça]   zoxide: gittiğin yeri hatırlar
   gs gd gp lg  masaüstündeki git kısaltmaları'
 end
@@ -319,4 +358,4 @@ chsh -s fish
 
 yenile
 de "Bitti. Termux'u kapatıp aç, sonra 'padros' yaz."
-de "Beğenmezsen: bash $0 geri"
+de "Beğenmezsen: bash ~/.termux/termux-padros.sh geri"

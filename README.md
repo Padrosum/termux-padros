@@ -16,7 +16,7 @@ bash termux-padros.sh
 Sonra Termux'u kapatıp aç. İlk kurulumdan önceki ayarlara dönmek için:
 
 ```sh
-bash termux-padros.sh geri
+bash ~/.termux/termux-padros.sh geri
 ```
 
 `geri` paketleri kaldırmaz. Taklit bir Termux ortamında sınandı, gerçek telefonda henüz denenmedi.
@@ -25,6 +25,7 @@ bash termux-padros.sh geri
 
 - `~/.termux` içinde renkler, font (JetBrainsMono Nerd Font), tuş sırası ve kısayollar
 - `~/.config/fish/conf.d/padros.fish` ve varsayılan kabuk (fish)
+- `~/.hushlogin` ile "Welcome to Termux" yazısını kapatır
 - Eski dosyaları önce `~/.padros-yedek` altına yedekler
 
 ## Komutlar
@@ -37,11 +38,13 @@ bash termux-padros.sh geri
 | `yaz [metin]` | `~/notlar` içine hızlı not |
 | `odak [dk]` | Odak sayacı (bildirim için Termux:API uygulaması gerekir) |
 | `vpn` | WireGuard uygulamasını açar |
-| `guncelle` | Paketleri günceller |
+| `indir <paket>` | Paket kurar |
+| `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |
+| `guncelle` | Paketleri, sonra bu depodan kurulumun kendisini günceller |
 
 ## Kendine göre
 
-Selamdaki adı değiştirmek için script'te `, Padros` geçen yerleri düzenle. Açılışta özel gün mesajı için `~/.config/ozel-gunler` dosyasına satır ekle:
+Selamdaki adı değiştirmek için script'te `, Padros` geçen yerleri düzenle. `guncelle` yeni sürüm bulunca script'teki değişikliklerinin üzerine yazar; kalıcı eklerini `~/.config/fish/config.fish` içine koy. Açılışta özel gün mesajı için `~/.config/ozel-gunler` dosyasına satır ekle:
 
 ```
 01-01 Mutlu yıllar!
