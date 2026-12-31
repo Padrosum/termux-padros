@@ -79,12 +79,22 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 
 ![Masaüstü, menü ve izle](masaustu.png)
 
+![Alan menüsü, açılır terminal ve hızlı ayarlar](masaustu2.png)
+
 Termux açılınca alttaki çubukla tmux masaüstü gelir; uygulamadan çıkıp dönünce kaldığın yerden sürer. Android Termux'u
-tamamen kapatırsa açık programlar gider. `masaustu kapat` düz açılışa döndürür.
+tamamen kapatırsa alanlar, bölmeler, adlar ve klasörler sonraki açılışta geri kurulur; `nvim`, `hx`, `lazygit`, `htop`,
+`izle` ve `yazi` yeniden başlar. Kaydedilmemiş iş ve öteki programlar geri gelmez. Bütün alanları kendin kapatırsan boş
+başlar. `masaustu kapat` düz açılışa döndürür.
+
+Çubukta saatin solunda yalnız gerektiğinde bilgi çıkar: `odak` sayacı, şarj ya da %35 altı pil, 5 GB altı boş yer, bekleyen
+paket güncellemesi. Pil ve fener, ses, parlaklık için Termux:API uygulaması gerekir.
 
 | Tuş | İş |
 |---|---|
-| Çubuktaki **P**, **sayı**, **+** | Menü, o alan, yeni alan |
+| Çubuktaki **P**, **sayı**, **+**, **saat** | Menü, o alan, yeni alan, hızlı ayarlar |
+| Açık alanın sayısı ya da Alt+a | Alan menüsü: böl, büyüt, yeniden adlandır, taşı, kapat |
+| Alt+t ya da ≡ yukarı kaydırılınca | Açılır terminal; aynı tuş gizler, içindeki iş sürer |
+| Alt+s | Hızlı ayarlar: fener, ses, parlaklık, yedek, güncelle, durum |
 | Alt+1 … Alt+9 | O alana geçer; yoksa yeni alan açar |
 | Alt+m ya da ≡ | Menü |
 | Alt+Enter ya da ◫ | Pencereyi böler (◫ yukarı kaydırılınca ya da Alt+Esc kapatır) |

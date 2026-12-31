@@ -229,7 +229,7 @@ PY
   ev $A x gonder; bekle "herkese açık depoya göndermez" test $? != 0 -a "$(sayi)" = 4
   ;;
 masaustu) # dıştaki tmux telefon ekranının yerini tutar: 45x34, gerçek tuş ve dokunma
-  apt-get update -qq; apt-get -y -qq -o Dpkg::Options::=--force-confnew full-upgrade; apt-get install -y -qq tmux fish fzf neovim gawk
+  apt-get update -qq; apt-get -y -qq -o Dpkg::Options::=--force-confnew full-upgrade; apt-get install -y -qq tmux fish fzf neovim gawk procps
   mkdir -p .config/padros .config/fish/conf.d Projects/"a'b c" Projects/KatharsisOS notlar .local/bin
   source <(sed '$d' termux-padros.sh)
   fish_ayari; masaustu_ayari; echo Padros > .config/padros/isim
@@ -266,13 +266,68 @@ masaustu) # dıştaki tmux telefon ekranının yerini tutar: 45x34, gerçek tuş
   b "vazgeçince alan değişmez" esit alan "$n"
   son_satir=$($D capture-pane -t d -p | tail -1); x=$(( $(printf '%s' "${son_satir%%+*}" | wc -m) + 1 ))
   dokun $x 34; b "+ dokununca yeni alan" esit alan 5:5:1; sleep 0.5; $D send-keys -t d M-6; sleep 0.6
-  b "altı alan çubuğa sığar" bash -c 'tmux -L dis capture-pane -t d -p | tail -1 | grep -qE "P +1 +2 +3 +4 +5 +6 fish +\+.*:"'; $P kill-window -t :6
+  b "altı alan çubuğa sığar" bash -c 'tmux -L dis capture-pane -t d -p | tail -1 | grep -qE "P +1 +2 +3 +4 +5 +6 +\+.*:"'; $P kill-window -t :6
   dokun 9 34; b "sayıya dokununca o alan" esit "$P display -p '#{window_index}'" 1
   $D send-keys -t d M-Escape; b "Alt+Esc bölmeyi kapatır" esit alan 5:1:1
   $D split-window -t d -h -d "env -u TMUX -u TMUX_PANE fish -l"; sleep 1.5; b "ikinci oturum düz açılır" esit "$P list-clients | wc -l" 1; $D kill-pane -t d.1 2>/dev/null
   $D send-keys -t d C-Space; sleep 0.1; $D send-keys -t d d; b "ayrılınca düz fish" bekle_icin "❯"; b "oturum sürüyor" $P has-session -t padros
   ac; b "yeniden açınca kaldığı yerden" esit alan 5:1:1; sleep 0.5
-  $P kill-session -t padros; b "alanlar bitince Termux da kapanır" bekle_icin KAPANDI
+  # Alan menüsü: açık alanın sayısına dokununca
+  $P select-window -t :2; sleep 0.5; dokun 12 34; b "açık alana dokununca menüsü" bekle_icin "Yeniden adlandır"; cek 6-alan
+  $D send-keys -t d a; b "ad sorulur" bekle_icin "Yeni ad:"; $D send-keys -t d C-u; $D send-keys -t d -l "kazı'1"; $D send-keys -t d Enter
+  b "alan yeniden adlandırılır" esit "$P display -p '#W'" "kazı'1"
+  dokun 12 34; bekle_icin "Yeniden adlandır"; $D send-keys -t d l; b "alan sağa taşınır" esit "$P display -p -t :3 '#W'" "kazı'1"
+  sleep 0.5; n=$($P display -p '#{session_windows}'); son_satir=$($D capture-pane -t d -p | tail -1); x=$(( $(printf '%s' "${son_satir%%+*}" | wc -m) + 1 )); dokun $x 34; dokun $x 34
+  b "hızlı iki dokunuş iki alan" esit "$P display -p '#{session_windows}'" $((n + 2)); $P kill-window; $P kill-window; $P select-window -t :3; sleep 0.5
+  # Açılır terminal
+  n=$(alan); $D send-keys -t d M-t; b "Alt+t açılır terminal" bekle_icin "Açılır"; sleep 0.8; $D send-keys -t d -l "set -g gizli 42"; $D send-keys -t d Enter; sleep 0.3; cek 7-acilir
+  $D send-keys -t d M-t; sleep 0.5; b "aynı tuş gizler" bash -c '! tmux -L dis capture-pane -t d -p | grep -q "Açılır"'
+  $D send-keys -t d M-t; bekle_icin "Açılır"; sleep 0.4; $D send-keys -t d -l 'echo "<$gizli>"'; $D send-keys -t d Enter; b "içindeki iş sürer" bekle_icin "<42>"; $D send-keys -t d M-t; sleep 0.4
+  $D send-keys -t d M-t; bekle_icin "Açılır"; $D send-keys -t d M-m; b "açılırda menü" bekle_icin "Neovim"; $D send-keys -t d -l "KatharsisOS"; sleep 0.4; $D send-keys -t d Enter
+  b "açılırdan seçilen masaüstünde açılır" esit "$P display -p -t =padros: '#{session_windows} #{b:pane_current_path}'" "$((${n%%:*} + 1)) KatharsisOS"; $P detach-client -s =acilir 2>/dev/null; sleep 0.4; $P kill-window -t =padros:
+  b "alanlar etkilenmez" esit "$P display -p -t =padros: '#{session_windows}'" "${n%%:*}"
+  # Akıllı çubuk: Termux:API ve ae taklit edilir
+  cat > .local/bin/api <<X
+#!$PREFIX/bin/bash
+case \${0##*/} in
+  termux-battery-status) printf '{\n  "percentage": 12,\n  "status": "DISCHARGING"\n}\n' ;;
+  termux-volume) [ \$# = 2 ] && { echo "ses \$2" >> ~/api.txt; exit; }; printf '[\n {\n  "stream": "call",\n  "volume": 1,\n  "max_volume": 5\n },\n {\n  "stream": "music",\n  "volume": 6,\n  "max_volume": 15\n }\n]\n' ;;
+  ae) [ "\$1" = -Quq ] && printf 'a\nb\nc\n'; echo "ae \$1" >> ~/api.txt ;;
+  *) echo "\${0##*/} \$*" >> ~/api.txt ;;
+esac
+X
+  chmod 755 .local/bin/api; for k in termux-battery-status termux-volume termux-torch termux-brightness ae; do ln -sf api .local/bin/$k; done
+  rm -rf .cache/padros; mkdir -p .cache/padros; echo $(( $(date +%s) + 600 )) > .cache/padros/odak
+  c=$(PATH=~/.local/bin:$PATH bash .config/padros/masa.sh cubuk; PATH=~/.local/bin:$PATH bash .config/padros/masa.sh guncelleme)
+  b "çubukta düşük pil" grep -q '12#' <<<"$c"; b "çubukta odak" grep -q '10dk' <<<"$c"; b "çubukta güncelleme" grep -q '3 ' <<<"$c"
+  $P refresh-client -S; b "çubuk ekranda" bekle_icin "10dk"; b "altı alan bilgilerle de sığar" bash -c 'n=$(tmux -L padros display -p -t =padros: "#{session_windows}"); for i in $(seq $n 5); do tmux -L padros new-window -t =padros:; done; sleep 1; tmux -L padros refresh-client -S; sleep 1; tmux -L dis capture-pane -t d -p | tail -1 | grep -E "P +1 .* 6 .*\+.*10dk.*:"'; while [ $($P display -p -t =padros: "#{session_windows}") -gt 5 ]; do $P kill-window -t =padros:; done; cek 8-cubuk
+  PATH=~/.local/bin:$PATH bash .config/padros/masa.sh guncelleme >/dev/null; b "liste günde bir yenilenir" test "$(grep -c 'ae -Sy' api.txt)" = 1
+  # Yanıt vermeyen Termux:API çubuğu kilitlemez
+  mkdir -p y; printf '#!%s\nsleep 300\n' $PREFIX/bin/bash > y/termux-battery-status; chmod 755 y/termux-battery-status; rm .cache/padros/pil
+  SECONDS=0; PATH=~/y:~/.local/bin:$PATH bash .config/padros/masa.sh cubuk >/dev/null; PATH=~/y:~/.local/bin:$PATH bash .config/padros/masa.sh cubuk >/dev/null; b "cevapsız pil bir kez beklenir" test $SECONDS -lt 10
+  # Hızlı ayarlar
+  $D send-keys -t d M-s; b "Alt+s hızlı ayarlar" bekle_icin "Parlaklık"; sleep 0.4; cek 9-ayar
+  $D send-keys -t d Enter; b "fener açılır" esit "grep -c 'termux-torch on' api.txt" 1
+  $D send-keys -t d Down; $D send-keys -t d Right; b "ses artar" esit "tail -1 api.txt" "ses 7"
+  st=$($D capture-pane -t d -p | grep -n Parlaklık | cut -d: -f1); dokun 30 $st; b "parlaklığa dokununca artar" esit "tail -1 api.txt" "termux-brightness 153"
+  $D send-keys -t d q; sleep 0.5; b "q paneli kapatır" bash -c '! tmux -L dis capture-pane -t d -p | grep -q Parlaklık'
+  sut=$($D capture-pane -t d -p | tail -1 | wc -m); dokun $((sut - 4)) 34; b "saate dokununca hızlı ayarlar" bekle_icin "Parlaklık"
+  st=$($D capture-pane -t d -p | grep -n Durum | cut -d: -f1); n=$($P display -p '#{session_windows}'); dokun 12 $st; b "panelden komut yeni alanda" esit "$P display -p '#{session_windows}'" $((n + 1)); sleep 0.5
+  # Düzen: tmux öldürülür, Termux yeniden açılır
+  $P kill-window; $P new-window -c "$HOME/Projects/a'b c"; $P split-window -h -c "$HOME/notlar"; $P split-window -v -c "$HOME"; sleep 0.8
+  $D send-keys -t d -l "nvim 'notlar/iki \$tek.md'"; $D send-keys -t d Enter; b "nvim açık" esit "$P display -p '#{pane_current_command}'" nvim; sleep 0.5
+  cizelge() { $P list-panes -s -t =padros: -F '#{window_index}.#{pane_index} #{window_active}#{pane_active} #{pane_width}x#{pane_height} #{pane_current_path}'; $P list-windows -t =padros: -F '#{window_index} #{?automatic-rename,,#W}'; }
+  bash -c 'TMUX=$('"$P"' display -p "#{socket_path},#{pid},0") bash .config/padros/masa.sh kaydet'; once=$(cizelge); cat .config/padros/duzen
+  b "nvim dosyasıyla kaydedildi" grep -qF "knvim 'notlar/iki \$tek.md'" .config/padros/duzen
+  $D respawn-pane -k -t d "sleep 100"; kill -9 $($P display -p '#{pid}'); sleep 1; b "tmux öldü" bash -c '! tmux -L padros has-session 2>/dev/null'
+  ac; bekle_icin " P "; sleep 2.5; b "alanlar, bölmeler, klasörler ve adlar geri gelir" test "$(cizelge)" = "$once"; cek 10-geri
+  b "nvim aynı dosyayla geri gelir" pgrep -f 'nvim.*notlar/iki [$]tek.md'; b "komut ortamda kalmaz" bash -c '! tmux -L padros show-environment -t =padros | grep -q ^PADROS_KOS='
+  kill -9 $($P display -p '#{pid}'); sleep 3; b "açıkken ölürse kendi geri gelir" esit "$P display -p '#{session_windows}'" "$(grep -c '^[0-9]* *[^.]*$' <<<"$($P list-windows -t =padros: -F '#{window_index}')")"; b "yine aynı düzen" esit cizelge "$once"
+  echo bozuk > .config/padros/duzen; $D respawn-pane -k -t d "sleep 100"; $P kill-server; sleep 0.5; echo bozuk > .config/padros/duzen
+  ac; b "bozuk düzende boş masaüstü" esit alan 1:1:1; b "bozuk dosya kenarda" test -e .config/padros/duzen.bozuk; sleep 0.5
+  $D send-keys -t d M-t; bekle_icin "Açılır"; sleep 0.5; $D send-keys -t d M-t; sleep 0.4
+  $P kill-session -t =padros; b "alanlar bitince Termux da kapanır" bekle_icin KAPANDI
+  b "kapatılan düzen geri gelmez" test ! -e .config/padros/duzen; b "arkada tmux kalmaz" bash -c '! tmux -L padros list-sessions 2>/dev/null'
   touch .config/padros/masaustu-kapali; ac; b "kapalıyken düz fish" bekle_icin "komutlar: padros"; b "tmux açılmadı" bash -c '! tmux -L padros has-session 2>/dev/null'
   $D send-keys -t d -l "menu"; $D send-keys -t d Enter; b "düz fish'te de menü" bekle_icin "Neovim"; $D send-keys -t d -l "KatharsisOS"; sleep 0.4; $D send-keys -t d Enter; sleep 0.4
   $D send-keys -t d -l "echo [(basename \$PWD)]"; $D send-keys -t d Enter; b "menüden projeye geçer" bekle_icin "[KatharsisOS]"
