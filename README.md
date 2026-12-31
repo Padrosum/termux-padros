@@ -1,133 +1,80 @@
-# termux-padros
+# Padros Script
 
-Tek dosyalık Termux kurulumu: Luna renkleri, fish, ay evreli açılış ve kısa komutlar.
+**Telefonun için güzel bir terminal masaüstü.**
 
-![Açılış ekranı](acilis.png)
+Termux'u açtığında siyah bir ekran yerine ay seni adınla karşılasın. Altta çubuğun, yanında çalışma alanların, bir dokunuş uzağında menün olsun.
+Padros Script, Android telefonuna Arch Linux tadında, dokunmayla kullanılan bir masaüstü kurar. Root gerekmez.
 
-## Kurulum
+![Açılış, menü ve sistem izleyici](masaustu.png)
 
-Termux içinde:
+## Neler yapabilirsin?
 
-```sh
-curl -fLO https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
-bash termux-padros.sh
-```
+**Her şeye tek yerden ulaş.** Çubuktaki **P**'ye dokun, aradığını yaz. Programların, komutların, projelerin ve notların aynı kutuda.
 
-Sonra Termux'u kapatıp aç. Script önce yarım kalmış kurulumu, bozuk paket aynasını ve eski paketleri düzeltir.
-Bir adım takılırsa ötekiler sürer, sonda neyin eksik kaldığı yazılır. Tekrar çalıştırmak güvenlidir.
+**Birkaç işi bir arada yürüt.** Bir alanda not al, ötekinde kod yaz, üçüncüsünde sistemi izle. Aralarında dokunarak geç, ekranı böl.
 
-Bir şey eksikse:
+**Kaldığın yerden devam et.** Android Termux'u kapatsa bile alanların ve klasörlerin geri gelir, Neovim aynı dosyayı yeniden açar.
+Kaydetmediğin iş geri gelmez.
 
-```sh
-bash ~/.termux/termux-padros.sh durum      # ne eksik, neden
-bash ~/.termux/termux-padros.sh guncelle   # eksikleri tamamla
-```
+**Küçük işleri hızla bitir.** Saate dokun; fener, ses ve parlaklık orada.
+`yaz süt al` not alır, `odak 25` sayaç kurar, `paylas foto.jpg` dosyanı aynı Wi-Fi'daki cihazlara QR kodla açar.
 
-İlk kurulumdan önceki ayarlara dönmek için:
+**Daha gizli gezin.** `gez` web sayfalarını Tor üstünden, terminalde okunaklı metin olarak açar. (64 bit ARM telefonlarda)
 
-```sh
-bash ~/.termux/termux-padros.sh geri
-```
-
-`geri` paketleri kaldırmaz. Rust, Ruby ve Python'u istemiyorsan kurarken `PADROS_DILSIZ=1` ver.
-Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz kurulum, bozuk ayna, yarım kalmış kurulum, internetsiz başlangıç, yedek.
-`guncelle` yalnız bu sınamaların hepsinden geçmiş, etiketli sürümü alır ve SHA-256 özetini denetler.
-
-## Ne değiştirir
-
-- `~/.termux` içinde renkler, font (JetBrainsMono Nerd Font), tuş sırası ve kısayollar
-- `~/.config/fish/conf.d/padros.fish` ve varsayılan kabuk (fish)
-- `hilal` paketi: `gez` tarayıcısı (kendi paket depomuzdan, arm64)
-- Rust, Ruby ve Python (ilk kurulumun tamamı yaklaşık 300 MB indirir, 1,6 GB yer kaplar)
-- `ae` paketi ve `~/.config/ae/ayar` (paket deposunun adresi)
-- `$PREFIX/bin/guncelle` komutu
-- tmux; ayarı `~/.config/padros/tmux.conf` içinde ayrı durur, kendi `tmux.conf` dosyana dokunulmaz
-- Neovim ve [mehtap](https://github.com/Padrosum/aether-paketler/tree/main/mehtap) teması; varsayılan düzenleyici `nvim` olur. Tema bir kez açılır, `mehtap kapat` dersen `guncelle` onu yeniden açmaz
-- Tor: `gez` siteleri onun üstünden açar
-- Kurulu bütün Termux paketlerini son sürüme yükseltir
-- `~/.hushlogin` ile "Welcome to Termux" yazısını kapatır
-- Eski dosyaları önce `~/.padros-yedek` altına yedekler
-
-## Komutlar
-
-![padros komutunun paneli](komutlar.png)
-
-| Komut | İş |
-|---|---|
-| `padros` | Komut listesi |
-| `menu` | Program, komut, proje ve notlarda arar (Alt+m, tuş sırasındaki ≡ ya da çubuktaki P) |
-| `masaustu [ac\|kapat]` | Termux açılınca tmux masaüstünü getirir ya da düz açar |
-| `izle` | Sistem izleyici: bellek, depolama, çekirdek hızı, pil, Termux süreçleri |
-| `p [ad]` | `~/Projects` içinde projeye atlar |
-| `cek [ad]` | GitHub depolarından birini seçip indirir |
-| `yaz [metin]` | `~/notlar` içine hızlı not |
-| `odak [dk]` | Odak sayacı (bildirim için Termux:API uygulaması gerekir) |
-| `gez [adres ya da arama]` | [Hilal](https://github.com/Padrosum/hilal) okuma tarayıcısı (arm64). Tor üstünden açar; `gez --torsuz` bir kez, `gez --tor kapat` kalıcı kapatır |
-| `paylas <dosya>` | Dosya ya da klasörü aynı Wi-Fi'daki cihazlara QR kodla açar |
-| `vpn` | WireGuard uygulamasını açar |
-| `indir <paket>` | Paket kurar |
-| `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |
-| `ae [ad]` | [ae](https://github.com/Padrosum/aether-paketler): yay benzeri paket yardımcısı, kendi paketlerimiz dahil |
-| `guncelle` | Script'i, Termux paketlerini ve kendi paketlerimizi yeniler, eksikleri tamamlar |
-| `yedek gonder` | Notları ve ayarları şifreleyip gizli GitHub deposuna gönderir |
-| `yedek al` | Son yedeği geri getirir (yeni telefonda da) |
-| `isim [ad]` | Selamdaki adı değiştirir |
-| `durum` | Ne kurulu, ne eksik, neden |
-| `fastfetch` | Canlanan Padros logosu (bir tuş geçer); cihaz, Android, işlemci, bellek, depolama, paket sayısı, kabuk, açık kalma süresi |
-
-## Masaüstü
-
-![Masaüstü, menü ve izle](masaustu.png)
+**Telefon değiştir, düzenini taşı.** `yedek gonder` notlarını ve ayarlarını telefonunda şifreler, gizli GitHub depona koyar.
+Yeni telefonda `yedek al` yaz, geri gelsin.
 
 ![Alan menüsü, açılır terminal ve hızlı ayarlar](masaustu2.png)
 
-Termux açılınca alttaki çubukla tmux masaüstü gelir; uygulamadan çıkıp dönünce kaldığın yerden sürer. Android Termux'u
-tamamen kapatırsa alanlar, bölmeler, adlar ve klasörler sonraki açılışta geri kurulur; `nvim`, `hx`, `lazygit`, `htop`,
-`izle` ve `yazi` yeniden başlar. Kaydedilmemiş iş ve öteki programlar geri gelmez. Bütün alanları kendin kapatırsan boş
-başlar. `masaustu kapat` düz açılışa döndürür.
+## Kurulum
 
-Çubukta saatin solunda yalnız gerektiğinde bilgi çıkar: `odak` sayacı, şarj ya da %35 altı pil, 5 GB altı boş yer, bekleyen
-paket güncellemesi. Pil ve fener, ses, parlaklık için Termux:API uygulaması gerekir.
+1. **Termux'u kur:** [F-Droid](https://f-droid.org/packages/com.termux/) ya da [GitHub](https://github.com/termux/termux-app/releases) üzerinden.
+2. **Termux'u aç, şu iki satırı yapıştır:**
 
-| Tuş | İş |
+   ```sh
+   curl -fLO https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
+   bash termux-padros.sh
+   ```
+
+3. **Adını yaz, bitmesini bekle.** Sonra bildirimden **Exit**'e dokun ve Termux'u yeniden aç.
+
+Yaklaşık 300 MB indirir, 1,6 GB yer kaplar; Wi-Fi'da kurmak daha iyi olur. Yarıda kalırsa ikinci satırı yeniden çalıştırman yeterli.
+
+Fener, ses, parlaklık, pil ve bildirimler için **Termux:API** uygulaması da gerekir. Onu Termux'u aldığın yerden kur.
+
+## İlk beş dakika
+
+| Şunu yap | Şu olur |
 |---|---|
-| Çubuktaki **P**, **sayı**, **+**, **saat** | Menü, o alan, yeni alan, hızlı ayarlar |
-| Açık alanın sayısı ya da Alt+a | Alan menüsü: böl, büyüt, yeniden adlandır, taşı, kapat |
-| Alt+t ya da ≡ yukarı kaydırılınca | Açılır terminal; aynı tuş gizler, içindeki iş sürer |
-| Alt+s | Hızlı ayarlar: fener, ses, parlaklık, yedek, güncelle, durum |
-| Alt+1 … Alt+9 | O alana geçer; yoksa yeni alan açar |
-| Alt+m ya da ≡ | Menü |
-| Alt+Enter ya da ◫ | Pencereyi böler (◫ yukarı kaydırılınca ya da Alt+Esc kapatır) |
-| Ctrl+Boşluk, d | Masaüstünden ayrılır, düz kabuk kalır |
+| Çubuktaki **P**'ye dokun | Menü açılır |
+| **+**'ya dokun | Yeni çalışma alanı açılır |
+| Açık alanın sayısına dokun | Bölme, adlandırma, taşıma ve kapatma çıkar |
+| Saate dokun | Fener, ses, parlaklık ve yedek çıkar |
+| Tuş sırasındaki **≡**'yi yukarı kaydır | Açılır terminal gelir, yine kaydırınca gizlenir |
+| `padros` yaz | Bütün komutları görürsün |
 
-Kendi tmux eklerin `~/.config/padros/tmux-ek.conf` dosyasına.
+## Aklına takılabilecekler
 
-## Yedek
+**Beğenmezsem?** `bash ~/.termux/termux-padros.sh geri` eski ayarlarına döndürür; kurulan programlar kalır.
+Yalnız masaüstünü istemiyorsan `masaustu kapat` yaz.
 
-`yedek gonder` notlarını ve ayarlarını telefonda [age](https://age-encryption.org) ile şifreler, GitHub hesabındaki gizli
-`termux-yedek` deposuna gönderir; depo yoksa açar, herkese açıksa göndermez. Parola yalnız ilk seferde belirlenir.
-**Parolayı unutursan yedek açılmaz.** Yeni telefonda kurulumdan sonra `yedek al` yaz: GitHub girişi ve parola yeter.
-Telefondaki farklı dosyalar silinmez, `~/yedek-oncesi-TARİH` klasörüne taşınır.
+**Nasıl güncellerim?** `guncelle` yaz. Padros Script'in yalnız bütün sınamalardan geçmiş sürümleri gelir.
 
-Neyin gideceği `~/.config/padros/yedek-liste` dosyasındadır. SSH anahtarları, GitHub girişi, `psifre` kasası ve `gez` geçmişi
-listede yoktur. GitHub dosyaları okuyamaz ama yedeğin boyutunu ve zamanını görür. Eski yedekler depo geçmişinde kalır.
+**Bir şey çalışmıyor.** `durum` neyin eksik olduğunu ve nedenini yazar. Çözemezsen çıktısını
+[buraya](https://github.com/Padrosum/termux-padros/issues) ekle.
 
-![fastfetch: canlanan Padros logosu](fastfetch.gif)
+**Telefonuma Linux mu kuruyor?** Hayır. Android yerinde kalır, her şey Termux uygulamasının içinde çalışır.
 
-## Kendine göre
+**Yedek parolamı unutursam?** Yedek açılmaz, biz de açamayız. Parolanı güvenli bir yere yaz.
 
-Kurulum adını sorar, selamda onu kullanır. Ad yalnız telefonda (`~/.config/padros/isim`) durur; `isim Yeni Ad` ile değişir. `guncelle` yeni sürüm bulunca script'teki değişikliklerinin üzerine yazar; kalıcı eklerini `~/.config/fish/config.fish` içine koy. Açılışta özel gün mesajı için `~/.config/ozel-gunler` dosyasına satır ekle:
+## Daha fazlası
 
-```
-01-01 Mutlu yıllar!
-```
+Bütün komutlar, kısayollar ve kurulumun değiştirdiği dosyalar: [AYRINTILAR.md](AYRINTILAR.md)
 
-## Yeni sürüm
+## Destek ol
 
-`SURUM`'u artır, dalı gönder, sonra aynı sürümle etiketle: `git tag v2.6 && git push origin v2.6`. Sınamalar geçerse GitHub
-sürümü kendisi yayımlar. `gez`'in yeni sürümü için yalnız [paket deposundaki](https://github.com/Padrosum/aether-paketler)
-`hilal/PKGBUILD` değişir.
+**Geliştiriciye destek ol:** [buymeacoffee.com/padrosum](https://buymeacoffee.com/padrosum)
 
 ## Lisans
 
-GPL-3.0-or-later. Ayrıntı: [LICENSE](LICENSE). JetBrainsMono Nerd Font ayrıca indirilir ve kendi lisansına tabidir.
+Özgür yazılım, [GPL-3.0-or-later](LICENSE). JetBrainsMono Nerd Font ayrıca indirilir ve kendi lisansına tabidir.
