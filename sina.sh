@@ -70,8 +70,28 @@ P
   bekle "selam adla" grep -q ", Ayşe Nur" g.txt
   bash $S isim Deniz >/dev/null; bekle "isim değişir" test "$(cat .config/padros/isim)" = Deniz
   bekle "fastfetch ayarı kondu" grep -q Depolama .config/fastfetch/config.jsonc
+  bekle "durgun logo çizildi" test "$(wc -l < .config/fastfetch/padros-logo.txt)" = 10
+  # İmajda fastfetch açılmaz; yerine taklidi konup logonun canlandığı, bilginin ardından geldiği görülür.
+  mkdir -p ~/k; printf '#!%s\necho "BILGI $*"\n' $PREFIX/bin/bash > ~/k/fastfetch; chmod 755 ~/k/fastfetch
+  cat > canli.py <<'PY'
+import fcntl, os, pty, struct, sys, termios
+p, f = pty.fork()
+if p == 0:
+    fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 40, int(sys.argv[1]), 0, 0)); os.execvp("fish", ["fish", "-ic", "fastfetch"])
+o = b""
+try:
+    while True: o += os.read(f, 4096)
+except OSError: pass
+sys.stdout.buffer.write(o)
+PY
+  PATH=~/k:$PATH python canli.py 50 > canli.txt; PATH=~/k:$PATH python canli.py 30 > dar.txt
+  bekle "logo 41 kare oynar" test "$(grep -ao $'\e\[10A' canli.txt | wc -l)" = 40
+  bekle "bilgi logodan sonra gelir" bash -c 'tail -5 canli.txt | grep -q "BILGI --logo none"'
+  bekle "imleç geri açılır" bash -c 'tail -c 20 canli.txt | grep -q "?25h"'
+  bekle "dar ekranda yazı yok" bash -c 'grep -q Scripting canli.txt && ! grep -q Scripting dar.txt'
+  bekle "seçenekle düz fastfetch" bash -c 'PATH=~/k:$PATH fish -ic "fastfetch --version" 2>/dev/null | grep -qx "BILGI --version"'
   bash $S geri
-  bekle "geri: fastfetch ayarı gitti" test ! -e .config/fastfetch/config.jsonc
+  bekle "geri: fastfetch ayarı gitti" test ! -e .config/fastfetch/config.jsonc -a ! -e .config/fastfetch/padros-logo.sh -a ! -e .config/fastfetch/padros-logo.txt
   bekle "geri: tema kapandı" test "$(tema)" = yok
   bekle "geri: eski ayar döndü" grep -qx eski=1 .termux/termux.properties
   bekle "geri: komutlar gitti" test ! -e $PREFIX/bin/guncelle -a ! -e .config/fish/conf.d/padros.fish -a ! -e .hushlogin

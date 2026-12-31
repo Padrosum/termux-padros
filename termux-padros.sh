@@ -14,7 +14,7 @@
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.6
+SURUM=2.7
 # Yalnız sınamayı geçen etiketli sürümler burada yayımlanır (.github/workflows/termux.yml).
 KENDI=https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
@@ -22,6 +22,7 @@ YEDEK="$HOME/.padros-yedek"
 KOPYA="$HOME/.termux/termux-padros.sh"
 GUNLUK="$HOME/.termux/padros-kurulum.log"
 FETCH="$HOME/.config/fastfetch/config.jsonc"
+FETCH_LOGO="$HOME/.config/fastfetch/padros-logo"   # .txt durgun hâli, .sh canlısı
 ISIM="$HOME/.config/padros/isim"   # yalnız bu cihazda durur
 MEHTAP="$HOME/.config/padros/mehtap-acildi"
 YEDEK_DEPO=termux-yedek                        # GitHub hesabındaki gizli depo
@@ -208,34 +209,115 @@ ayarlar() {
 fetch_bizim() { head -1 "$FETCH" 2>/dev/null | grep 'termux-padros.sh yazdı' >/dev/null; }
 fetch_ayari() {
   [ ! -e "$FETCH" ] && [ ! -L "$FETCH" ] || fetch_bizim || return 0
-  yaz .config/fastfetch/config.jsonc <<'EOF'
+  yaz .config/fastfetch/config.jsonc <<'EOF' || return 1
 // termux-padros.sh yazdı, kurulumda yenilenir. Kendin değiştireceksen bu satırı sil, bir daha dokunulmaz.
 {
   "logo": {
-    "source": "android_small",
+    "type": "file-raw",
+    "source": "~/.config/fastfetch/padros-logo.txt",
     "position": "top",
-    "color": { "1": "38;2;197;164;255" },
-    "padding": { "top": 1, "left": 2 }
+    "width": 36,
+    "height": 10,
+    "padding": { "top": 1, "left": 0 }
   },
   "display": {
     "separator": "",
-    "color": { "keys": "38;2;131;149;253", "output": "38;2;226;220;255" },
-    "key": { "width": 12, "paddingLeft": 2 },
-    "size": { "binaryPrefix": "jedec", "ndigits": 1 }
+    "color": { "keys": "38;2;197;164;255", "output": "38;2;226;220;255" },
+    "key": { "width": 16, "paddingLeft": 2 },
+    "size": { "binaryPrefix": "jedec", "ndigits": 1 },
+    "percent": { "type": 3, "green": 60, "yellow": 85 },
+    "bar": { "width": 8, "char": { "elapsed": "━", "total": "─" }, "border": { "left": "", "right": "" } }
   },
   "modules": [
-    { "type": "host", "key": "Cihaz", "format": "{name}" },
-    { "type": "os", "key": "Sistem", "format": "Android {version-id}" },
-    { "type": "cpu", "key": "İşlemci", "format": "{name}" },
-    { "type": "memory", "key": "Bellek", "format": "{used} / {total}" },
-    { "type": "disk", "key": "Depolama", "folders": "/storage/emulated", "format": "{size-used} / {size-total}" },
-    { "type": "packages", "key": "Paket", "format": "{all}" },
-    { "type": "shell", "key": "Kabuk", "format": "{pretty-name} {version}" },
-    { "type": "uptime", "key": "Açık", "format": "{days} gün {hours} sa {minutes} dk" },
-    "break"
+    { "type": "custom", "key": "\uf120  Sistem", "format": "{#1;38;2;229;72;77}Padros Scripting" },
+    { "type": "os", "key": "\uf17b  Android", "format": "{version-id}" },
+    { "type": "host", "key": "\uf10b  Cihaz", "format": "{name}" },
+    { "type": "cpu", "key": "\uf2db  İşlemci", "format": "{name}" },
+    { "type": "memory", "key": "\uf233  Bellek", "format": "{percentage-bar} {used} / {total}" },
+    { "type": "disk", "key": "\uf0a0  Depolama", "folders": "/storage/emulated", "format": "{size-percentage-bar} {size-used} / {size-total}" },
+    { "type": "packages", "key": "\uf187  Paket", "format": "{all}" },
+    { "type": "shell", "key": "\uf489  Kabuk", "format": "{pretty-name} {version}" },
+    { "type": "uptime", "key": "\uf017  Açık", "format": "{days} gün {hours} sa {minutes} dk" },
+    "break",
+    { "type": "colors", "symbol": "circle", "paddingLeft": 2 }
   ]
 }
 EOF
+  yaz .config/fastfetch/padros-logo.sh <<'EOF' || return 1
+# termux-padros.sh yazdı; kurulumda yenilenir. Padros logosu (padros.svg'nin ölçüleriyle) ve fastfetch.
+#   logo.sh durgun   son kareyi yazar      logo.sh   canlandırır, ardından bilgileri döker
+kareler() {
+  LC_ALL=C.UTF-8 gawk -v son="$1" -v en="$2" '
+  function kare(x,y,  a,b) { a=x<14?14-x:x>50?x-50:0; b=y<14?14-y:y>50?y-50:0; return a*a+b*b<=196 }
+  function yay(x,y,cx,rx,ry) { return x>=cx && ((x-cx)/rx)^2+((y-24.65)/ry)^2<=1 }
+  function harf(x,y) {
+    if (x>=22 && x<29 && y>=14 && y<=50) return 1
+    if (x>=29 && x<=34.6 && y>19.8 && y<29.5 || yay(x,y,34.6,5.6,4.85)) return 0
+    return x>=29 && x<=35.2 && y>=14 && y<=35.3 || yay(x,y,35.2,11.8,10.65)
+  }
+  function sinir(v) { return v<0?0:v>1?1:v }
+  # Pikselin rengi "r;g;b", boşsa "".
+  function renk(x,y,t,  k,p,i) {
+    if (K[x,y]<0.5 || t<B[x,y]) return ""
+    k=sinir((t-B[x,y])/0.10)                      # yeni beliren piksel parlak başlar
+    p=P[x,y]*sinir((t-0.30-0.36*S[x,y])/0.04)     # P, sapın dibinden başlayıp yazılır
+    i=exp(-((x+y*0.6-(t-0.66)/0.30*44+4)/2.6)^2)*0.75*(t<1)
+    r=229+26*(1-k); g=72+150*(1-k); b=77+140*(1-k)
+    r+=(14-r)*p; g+=(13-g)*p; b+=(12-b)*p
+    return int(r+(255-r)*i) ";" int(g+(236-g)*i) ";" int(b+(226-b)*i)
+  }
+  function yazi(s,n,rgb) { return "\033[1;38;2;" rgb "m" substr(s,1,n) "\033[0m" }
+  function ciz(t,  x,y,u,a,s,n) {
+    for (y=0;y<N;y+=2) {
+      s="  "
+      for (x=0;x<N;x++) {
+        u=renk(x,y,t); a=renk(x,y+1,t)
+        if (u!="" && a!="") s=s "\033[38;2;" u ";48;2;" a "m▀"
+        else if (u!="") s=s "\033[0;38;2;" u "m▀"
+        else if (a!="") s=s "\033[0;38;2;" a "m▄"
+        else s=s "\033[0m "
+      }
+      s=s "\033[0m   "; n=int((t-0.55)/0.35*22)
+      if (en && en<38) n=0                        # dar ekranda yazı satırı taşırmasın
+      if (y==N/2-2) s=s yazi("P A D R O S",n,"229;72;77")
+      if (y==N/2) s=s yazi("Scripting",n-11,"226;220;255")
+      if (y==N/2+2 && t>0.9 && !(en && en<38)) s=s "\033[38;2;111;106;150m" substr("───────────",1,(t-0.9)*110+0.5) "\033[0m"
+      print s "\033[K"
+    }
+  }
+  BEGIN {
+    N=20; srand(7)
+    for (y=0;y<N;y++) for (x=0;x<N;x++) {
+      for (i=0;i<16;i++) { a=(x+(i%4+0.5)/4)*64/N; b=(y+(int(i/4)+0.5)/4)*64/N; K[x,y]+=kare(a,b)/16; P[x,y]+=harf(a,b)/16 }
+      P[x,y]=sinir((P[x,y]-0.3)/0.4)                # az pikselde kenar bulanık kalmasın
+      B[x,y]=(x+N-y)/(2*N)*0.22+rand()*0.10
+      a=(x+0.5)*64/N; b=(y+0.5)*64/N
+      S[x,y]=a<29 ? (50-b)/36*0.45 : 0.45+0.55*sinir(atan2(a-29,24.65-b)/3.1416)
+    }
+    if (son) ciz(1); else for (j=0;j<=40;j++) { ciz(j/40); printf "\036" }
+  }'
+}
+[ "${1-}" = durgun ] && { kareler 1; exit; }
+[ -t 1 ] || exec fastfetch "$@"
+bilgi=$(fastfetch --logo none --pipe false 2>/dev/null)
+trap 'printf "\e[0m\e[?25h"' EXIT; trap 'exit 130' INT
+printf '\e[?25l\n'; ilk=1 bekle=0.03
+while IFS= read -r -d $'\036' k; do
+  [ $ilk = 1 ] || printf '\e[10A'
+  ilk=0; printf '%s' "$k"
+  # Bir tuşa basılınca kalanı beklemeden geçilir.
+  if [ $bekle != 0 ] && read -rsn1 -t $bekle _ < /dev/tty; then bekle=0; fi
+done < <(kareler '' "$(stty size < /dev/tty 2>/dev/null | cut -d' ' -f2)")
+echo
+while IFS= read -r k; do
+  printf '%s\n' "$k"; [ $bekle = 0 ] || sleep 0.02
+done <<<"$bilgi"
+EOF
+  fetch_logo
+}
+# gawk ilk kurulumda sonradan gelir; o zaman yeniden denenir.
+fetch_logo() {
+  ! fetch_bizim || ! calisir gawk || bash "$FETCH_LOGO.sh" durgun > "$FETCH_LOGO.txt"
 }
 
 renkler() {
@@ -428,6 +510,15 @@ end
 
 function isim -d 'Selamdaki adı değiştir'
     bash ~/.termux/termux-padros.sh isim $argv
+end
+
+function fastfetch -d 'Cihaz bilgisi; Padros logosu canlanır'
+    # Seçenek verilirse, çıktı başka yere giderse ya da ayar senin olursa düz fastfetch çalışır.
+    if not set -q argv[1]; and isatty stdout; and head -1 ~/.config/fastfetch/config.jsonc 2>/dev/null | string match -q '*termux-padros.sh yazdı*'
+        bash ~/.config/fastfetch/padros-logo.sh
+    else
+        command fastfetch $argv
+    end
 end
 
 function yedek -d 'Notları ve ayarları şifreli yedekle ya da geri getir'
@@ -630,6 +721,7 @@ kur() {
   adim "Font: JetBrainsMono Nerd Font" font_kur
   [ -n "${PADROS_DILSIZ-}" ] || adim "Rust, Ruby, Python (ilk seferde büyük indirme)" diller
   ! calisir ruby || adim "paylas (QR ile dosya paylaşma)" paylas_kur
+  fetch_logo
   calisir fish && chsh -s fish
   yenile
 
@@ -807,7 +899,7 @@ geri() {
   done
   ! calisir mehtap || mehtap kapat
   rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM" "$MEHTAP"
-  fetch_bizim && rm -f "$FETCH"
+  fetch_bizim && rm -f "$FETCH" "$FETCH_LOGO.sh" "$FETCH_LOGO.txt"
   mv "$YEDEK" "$YEDEK-$(date +%Y%m%d-%H%M%S)"
   yenile
   de "Eski ayarlar geri geldi. Paketler ve ~/notlar duruyor. Termux'u yeniden aç."

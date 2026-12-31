@@ -69,7 +69,7 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `yedek al` | Son yedeği geri getirir (yeni telefonda da) |
 | `isim [ad]` | Selamdaki adı değiştirir |
 | `durum` | Ne kurulu, ne eksik, neden |
-| `fastfetch` | Cihaz, sistem, işlemci, bellek, depolama, paket sayısı, kabuk, açık kalma süresi |
+| `fastfetch` | Canlanan Padros logosu (bir tuş geçer); cihaz, Android, işlemci, bellek, depolama, paket sayısı, kabuk, açık kalma süresi |
 
 ## Yedek
 
@@ -80,6 +80,8 @@ Telefondaki farklı dosyalar silinmez, `~/yedek-oncesi-TARİH` klasörüne taş�
 
 Neyin gideceği `~/.config/padros/yedek-liste` dosyasındadır. SSH anahtarları, GitHub girişi, `psifre` kasası ve `gez` geçmişi
 listede yoktur. GitHub dosyaları okuyamaz ama yedeğin boyutunu ve zamanını görür. Eski yedekler depo geçmişinde kalır.
+
+![fastfetch: canlanan Padros logosu](fastfetch.gif)
 
 ## Kendine göre
 
