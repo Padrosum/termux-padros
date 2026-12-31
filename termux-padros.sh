@@ -14,7 +14,7 @@
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.7
+SURUM=2.8
 # Yalnız sınamayı geçen etiketli sürümler burada yayımlanır (.github/workflows/termux.yml).
 KENDI=https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
@@ -23,6 +23,8 @@ KOPYA="$HOME/.termux/termux-padros.sh"
 GUNLUK="$HOME/.termux/padros-kurulum.log"
 FETCH="$HOME/.config/fastfetch/config.jsonc"
 FETCH_LOGO="$HOME/.config/fastfetch/padros-logo"   # .txt durgun hâli, .sh canlısı
+MASAUSTU="$HOME/.config/padros/tmux.conf"
+MENU="$HOME/.config/padros/menu.sh"
 ISIM="$HOME/.config/padros/isim"   # yalnız bu cihazda durur
 MEHTAP="$HOME/.config/padros/mehtap-acildi"
 YEDEK_DEPO=termux-yedek                        # GitHub hesabındaki gizli depo
@@ -33,10 +35,10 @@ DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
           .termux/shell .termux/termux-padros.sh .hushlogin
           .config/fish/conf.d/padros.fish .local/bin/gez)
 
-TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd neovim helix lazygit openssh gawk xz-utils curl termux-api fastfetch age
+TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd neovim helix lazygit openssh gawk xz-utils curl termux-api fastfetch age tmux
        tor libandroid-execinfo)   # tor paketi bu kitaplığı istemeyi unutuyor, onsuz açılmaz
 DILLER=(rust ruby python)
-KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age)
+KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age tmux izle)
 
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
@@ -65,7 +67,10 @@ adim() {
 
 # Aether renkleri uyguladıysa o dosya onundur; dokunursak "dışarıdan değişti" der.
 aether_renkte() { [ -e "$HOME/.aether/applied" ]; }
-yenile() { timeout 10 termux-reload-settings >/dev/null 2>&1 || true; }
+yenile() {
+  timeout 10 termux-reload-settings >/dev/null 2>&1
+  [ ! -s "$MASAUSTU" ] || timeout 5 tmux -L padros source-file "$MASAUSTU" >/dev/null 2>&1 || true
+}
 calisir() { command -v "$1" >/dev/null 2>&1; }
 # Dosya sembolik bağlantıysa hedefini ezmemek için önce bağlantıyı kaldır.
 yaz() { mkdir -p "$(dirname "$HOME/$1")" && rm -f "$HOME/$1" && cat > "$HOME/$1"; }
@@ -152,6 +157,7 @@ ae_yeni() {
   dpkg --compare-versions "${s#ae }" gt "$AE_SURUM"
 }
 
+izle_kur() { ae -S aether/izle --needed --noconfirm; }
 paylas_kur() { ae -S aether/paylas --needed --noconfirm; }
 
 # Tema yalnız bir kez açılır: sonradan "mehtap kapat" diyenin seçimi korunur.
@@ -202,7 +208,7 @@ ayarlar() {
   printf '#!%s\nexec bash "$HOME/.termux/termux-padros.sh" guncelle\n' "$PREFIX/bin/bash" > "$PREFIX/bin/guncelle" &&
     chmod 755 "$PREFIX/bin/guncelle" || return 1
   aether_renkte || renkler || return 1
-  tuslar && fish_ayari && fetch_ayari
+  tuslar && fish_ayari && fetch_ayari && masaustu_ayari
 }
 
 # Kendi yazdığımız dosyayı ilk satırından tanırız; kullanıcının ayarına dokunulmaz.
@@ -320,6 +326,147 @@ fetch_logo() {
   ! fetch_bizim || ! calisir gawk || bash "$FETCH_LOGO.sh" durgun > "$FETCH_LOGO.txt"
 }
 
+# tmux masaüstü ve menü. Açılıp kapanması fish'teki masaustu işlevindedir.
+masaustu_ayari() {
+  yaz .config/padros/tmux.conf <<'EOF' || return 1
+# termux-padros.sh yazdı; kurulumda yenilenir. Kendi eklerin: ~/.config/padros/tmux-ek.conf
+# Kısayollar bilgisayardaki tmux ile aynıdır.
+set -g default-terminal "tmux-256color"
+set -ag terminal-overrides ",*:RGB"
+set -g mouse on
+set -g base-index 1
+setw -g pane-base-index 1
+set -g renumber-windows on
+set -g history-limit 10000
+set -g escape-time 10
+set -g focus-events on
+set -g set-clipboard on
+setw -g mode-keys vi
+
+set -g prefix C-Space
+set -g prefix2 C-b
+bind C-Space send-prefix
+bind q source-file ~/.config/padros/tmux.conf \; display "Ayar yenilendi"
+bind -T copy-mode-vi v send -X begin-selection
+bind -T copy-mode-vi y send -X copy-selection-and-cancel
+bind c new-window -c "#{pane_current_path}"
+bind h split-window -v -c "#{pane_current_path}"
+bind v split-window -h -c "#{pane_current_path}"
+bind x kill-pane
+bind k kill-window
+bind r command-prompt -I "#W" "rename-window -- '%%'"
+bind -n M-Enter split-window -v -c "#{pane_current_path}"
+bind -n M-S-Enter split-window -h -c "#{pane_current_path}"
+bind -n M-Escape kill-pane
+bind -n C-M-Left select-pane -L
+bind -n C-M-Right select-pane -R
+bind -n C-M-Up select-pane -U
+bind -n C-M-Down select-pane -D
+bind -n M-Left select-window -t -1
+bind -n M-Right select-window -t +1
+# Alt+sayı o alana gider; alan yoksa yenisini açar.
+bind -n M-1 select-window -t :1
+bind -n M-2 if -F "#{e|>=:#{session_windows},2}" "select-window -t :2" "new-window"
+bind -n M-3 if -F "#{e|>=:#{session_windows},3}" "select-window -t :3" "new-window"
+bind -n M-4 if -F "#{e|>=:#{session_windows},4}" "select-window -t :4" "new-window"
+bind -n M-5 if -F "#{e|>=:#{session_windows},5}" "select-window -t :5" "new-window"
+bind -n M-6 if -F "#{e|>=:#{session_windows},6}" "select-window -t :6" "new-window"
+bind -n M-7 if -F "#{e|>=:#{session_windows},7}" "select-window -t :7" "new-window"
+bind -n M-8 if -F "#{e|>=:#{session_windows},8}" "select-window -t :8" "new-window"
+bind -n M-9 if -F "#{e|>=:#{session_windows},9}" "select-window -t :9" "new-window"
+
+set -g @menu 'display-popup -E -w 96% -h 85% -b rounded -S "fg=#c5a4ff" -T "#[fg=#e5484d,bold] Padros " "bash ~/.config/padros/menu.sh tmux"'
+bind -n M-m run -C "#{@menu}"
+bind m run -C "#{@menu}"
+# Çubukta P menüyü, + yeni alanı açar; sayılara dokunmak o alana geçer.
+bind -n MouseDown1Status if -F "#{==:#{mouse_status_range},menu}" { run -C "#{@menu}" } { if -F "#{==:#{mouse_status_range},yeni}" { new-window } { select-window -t = } }
+
+set -g status-position bottom
+set -g status-interval 30
+set -g status-style "bg=#1c1a35,fg=#9a93c4"
+set -g status-left-length 10
+set -g status-left "#[range=user|menu]#[bg=#e5484d,fg=#0e0d0c,bold]  P  #[norange]#[default] "
+set -g status-right-length 24
+set -g status-right "#[range=user|yeni]#[fg=#8fe3b4,bold]  +  #[norange]#[nobold,fg=#6f6a96]#(df -Ph ~ | awk 'END{print $4}') #[fg=#e2dcff]%H:%M "
+setw -g window-status-separator ""
+# 45 sütunda altı alan sığsın: yalnız açık alanın adı yazılır.
+setw -g window-status-format " #I "
+setw -g window-status-current-format " #I #{=8:window_name} "
+setw -g window-status-current-style "bg=#c5a4ff,fg=#100f21,bold"
+setw -g window-status-activity-style "fg=#ffd38a"
+set -g pane-border-style "fg=#4a4570"
+set -g pane-active-border-style "fg=#c5a4ff"
+set -g message-style "bg=#c5a4ff,fg=#100f21"
+set -g mode-style "bg=#4a4570,fg=#e2dcff"
+source-file -q ~/.config/padros/tmux-ek.conf
+EOF
+  printf 'set -g default-shell "%s"\n' "$PREFIX/bin/fish" >> "$MASAUSTU" || return 1
+  yaz .config/padros/menu.sh <<'EOF'
+# termux-padros.sh yazdı; kurulumda yenilenir. Program, komut, proje ve not arayan menü.
+#   menu.sh sec    seçileni "tür<TAB>komut" olarak yazar      menu.sh tmux   seçileni yeni alanda açar
+# Türler: kos (hemen çalışır), yaz (parametre ister, satıra yazılır).
+set -uo pipefail
+shopt -s nullglob
+var() { command -v "$1" >/dev/null 2>&1; }
+# Dosya adı fish komutuna girer: \ ve ' kaçırılır, başka karakterin tek tırnakta özel anlamı yoktur.
+fq() { local s=${1//\\/\\\\}; printf "'%s'" "${s//\'/\\\'}"; }
+s() { printf '%s\t%s\t\e[38;2;%sm%s  \e[38;2;226;220;255m%s\e[38;2;111;106;150m  %s\e[0m\n' "$1" "$2" "$3" "$4" "$5" "${6-}"; }
+M='197;164;255' Y='143;227;180' S='255;211;138' K='229;72;77' G='111;106;150'
+
+liste() {
+  local a k ad d
+  while IFS='|' read -r a k ad d; do var "$k" && s kos "$a" "$M" $'\uf120' "$ad" "$d"; done <<'L'
+nvim|nvim|Neovim|düzenleyici
+izle|izle|İzle|bellek, süreçler
+lazygit|lazygit|Lazygit|git arayüzü
+hx|hx|Helix|düzenleyici
+L
+  while IFS='|' read -r a k ad d; do s "$a" "$k" "$Y" $'\uf085' "$ad" "$d"; done <<'L'
+kos|fastfetch|fastfetch|cihaz bilgisi
+kos|yaz|yaz|bugünün notu
+yaz|yaz |yaz …|hızlı not
+yaz|gez |gez …|Tor üstünden gezin
+yaz|ae -S |ae -S …|paket kur
+kos|guncelle|guncelle|her şeyi yenile
+kos|durum|durum|ne eksik, neden
+kos|odak|odak|25 dakika
+kos|cek|cek|GitHub deposu
+yaz|paylas |paylas …|QR ile paylaş
+yaz|indir |indir …|paket / dosya
+kos|yedek gonder|yedek gonder|şifreli yedek
+kos|vpn|vpn|WireGuard
+kos|padros|padros|komut listesi
+L
+  for d in ~/Projects/*/; do d=${d%/}; s kos "cd $(fq "$d")" "$S" $'\uf07b' "${d##*/}" proje; done
+  for d in $(printf '%s\n' ~/notlar/*.md | grep -E '/[0-9-]+\.md$' | sort -r); do s kos "nvim $(fq "$d")" "$K" $'\uf15c' "$(basename "$d" .md)" not; done
+  for d in ~/notlar/*.md; do [[ ${d##*/} =~ ^[0-9-]+\.md$ ]] || s kos "nvim $(fq "$d")" "$K" $'\uf15c' "$(basename "$d" .md)" not; done
+  printf '%s\n' ~/.local/bin/* "$PREFIX"/bin/* | sed 's|.*/||' | grep -E '^[A-Za-z0-9._+-]+$' | sort -u |
+    awk -v g="$G" '{printf "yaz\t%s \t\033[38;2;%sm\357\204\240  \033[38;2;154;147;196m%s\033[0m\n",$0,g,$0}'
+}
+
+sec() {
+  liste | fzf --ansi --delimiter='\t' --with-nth=3 --accept-nth=1,2 --layout=reverse --info=inline-right \
+    --tiebreak=begin,index --no-scrollbar --prompt='  ' --pointer='▌' --cycle \
+    --color='bg:#100f21,gutter:#100f21,fg:#e2dcff,hl:#e5484d,bg+:#2a264c,fg+:#ffffff,hl+:#e5484d,prompt:#e5484d,pointer:#c5a4ff,info:#6f6a96,separator:#4a4570,query:#e2dcff'
+}
+
+case ${1-} in
+  liste) liste ;;
+  sec) sec ;;
+  tmux)
+    r=$(sec) || exit 0
+    tur=${r%%$'\t'*} komut=${r#*$'\t'}
+    if [ "$tur" = kos ]; then
+      tmux new-window -c '#{pane_current_path}' -e "PADROS_KOS=$komut" "exec fish -C 'set -l k \$PADROS_KOS; set -e PADROS_KOS; eval \$k'"
+    else
+      # Satıra yazılır, Enter kullanıcıda. Açık alanda başka program varsa ona yazmamak için yeni alan açılır.
+      [ "$(tmux display -p '#{pane_current_command}')" = fish ] || tmux new-window -c '#{pane_current_path}'
+      tmux send-keys -l "$komut"
+    fi ;;
+esac
+EOF
+}
+
 renkler() {
   yaz .termux/colors.properties <<'EOF'
 background=#100f21
@@ -360,14 +507,16 @@ extra-keys = [[ \
   {key: '-', popup: '_'}, \
   {key: '|', popup: '&'}, \
   {key: UP, popup: PGUP}, \
-  {key: BKSP, popup: {macro: "CTRL w", display: "kelime sil"}} \
+  {key: BKSP, popup: {macro: "CTRL w", display: "kelime sil"}}, \
+  {macro: "ALT m", display: "≡"} \
 ], [ \
   {key: TAB, popup: {macro: "CTRL r", display: "geçmiş"}}, \
   {key: CTRL, popup: {macro: "CTRL c", display: "dur"}}, \
   {key: ALT, popup: {macro: "CTRL l", display: "temizle"}}, \
   {key: LEFT, popup: HOME}, \
   {key: DOWN, popup: PGDN}, \
-  {key: RIGHT, popup: END} \
+  {key: RIGHT, popup: END}, \
+  {macro: "ALT ENTER", display: "◫", popup: {macro: "ALT ESC", display: "kapat"}} \
 ]]
 # DeX ve fiziksel klavye
 shortcut.create-session = ctrl + t
@@ -521,6 +670,38 @@ function fastfetch -d 'Cihaz bilgisi; Padros logosu canlanır'
     end
 end
 
+function menu -d 'Program, komut, proje ve notlarda ara'
+    if set -q TMUX
+        tmux run -C '#{@menu}'
+        return
+    end
+    set -l r (bash ~/.config/padros/menu.sh sec | string collect); or return 0
+    set -l p (string split -m1 \t -- $r)
+    if test "$p[1]" = kos
+        eval $p[2]
+    else
+        commandline -r -- $p[2] 2>/dev/null; or echo $p[2]
+    end
+end
+bind \em 'menu; commandline -f repaint'
+
+function masaustu -d 'tmux masaüstü: ac, kapat ya da şimdi gir'
+    set -l kapali ~/.config/padros/masaustu-kapali
+    switch "$argv"
+        case ac aç
+            rm -f $kapali; echo "Termux açılınca masaüstü gelir."
+        case kapat
+            touch $kapali; echo "Termux düz açılır. Şimdi girmek için: masaustu"
+        case ''
+            if set -q TMUX
+                echo 'Zaten masaüstündesin. Çıkmak için: Ctrl+Boşluk, sonra d'; return 1
+            end
+            command tmux -L padros -f ~/.config/padros/tmux.conf new-session -A -s padros
+        case '*'
+            echo 'masaustu [ac|kapat]'; return 2
+    end
+end
+
 function yedek -d 'Notları ve ayarları şifreli yedekle ya da geri getir'
     bash ~/.termux/termux-padros.sh yedek $argv
 end
@@ -554,6 +735,8 @@ function padros -d 'Komut listesi'
     __padros_satir $en c5a4ff \uf07b 'p [ad]' 'projeye atla'
     __padros_satir $en c5a4ff \uf09b 'cek [ad]' 'GitHub deposu'
     __padros_satir $en c5a4ff \uf14e 'cd [parça]' 'akıllı geçiş'
+    __padros_satir $en c5a4ff \uf002 'menu  Alt+m' 'her şeyde ara'
+    __padros_satir $en c5a4ff \uf108 masaustu 'ac, kapat'
     __padros_baslik $en ffd38a Günlük ├ ┤
     __padros_satir $en ffd38a \uf040 'yaz [metin]' 'hızlı not'
     __padros_satir $en ffd38a \uf017 'odak [dk]' 'odak sayacı'
@@ -565,6 +748,7 @@ function padros -d 'Komut listesi'
     __padros_satir $en 8fe3b4 \uf021 guncelle 'her şeyi yenile'
     __padros_satir $en 8fe3b4 \uf0c2 yedek 'şifreli, GitHub'
     __padros_satir $en 8fe3b4 \uf00c durum 'ne eksik, neden'
+    __padros_satir $en 8fe3b4 \uf080 izle 'bellek, süreçler'
     __padros_satir $en 8fe3b4 \uf129 fastfetch 'cihaz bilgisi'
     __padros_baslik $en 8395fd Git ├ ┤
     __padros_satir $en 8395fd \uf126 'gs  gd' 'durum, fark'
@@ -642,6 +826,18 @@ function fish_greeting
     set_color normal
     echo
 end
+
+if set -q TMUX
+    # Selam yalnız ilk alanda; bölünen pencerede ve yeni alanda yer kaplamasın.
+    test "$(command tmux display -p -t "$TMUX_PANE" '#{window_index}.#{pane_index}' 2>/dev/null)" = 1.1; or function fish_greeting; end
+else if status is-login; and isatty stdin; and isatty stdout; and not set -q SSH_CONNECTION
+    and type -q tmux; and test -s ~/.config/padros/tmux.conf; and not test -e ~/.config/padros/masaustu-kapali
+    # İkinci Termux oturumu düz açılır; yoksa ikisi aynı ekranı gösterirdi.
+    if test -z "$(command tmux -L padros list-clients 2>/dev/null)"
+        # Bütün alanlar kapatıldıysa Termux da kapanır (fish açılış dosyasında exit kabuğu kapatmaz). tmux açılamazsa ya da ayrılırsan düz fish sürer.
+        masaustu; and not command tmux -L padros has-session -t padros 2>/dev/null; and exec true
+    end
+end
 EOF
 }
 
@@ -679,7 +875,7 @@ durum() {
     y=$(PATH="$HOME/.local/bin:$PATH" command -v "$k") || { eksik+=("$k"); continue; }
     # Var olması yetmez: açılmayan program da eksiktir.
     case $k in
-      ae) "$y" -V ;; gez) "$y" --surum ;; ssh) "$y" -V ;; mehtap) "$y" -h ;; guncelle) [ -s "$KOPYA" ] ;; *) "$y" --version ;;
+      ae) "$y" -V ;; gez) "$y" --surum ;; ssh) "$y" -V ;; mehtap) "$y" -h ;; tmux) "$y" -V ;; guncelle) [ -s "$KOPYA" ] ;; *) "$y" --version ;;
     esac </dev/null >/dev/null 2>&1 || eksik+=("$k (açılmıyor)")
   done
   [ -s "$HOME/.config/fish/conf.d/padros.fish" ] || eksik+=("fish ayarı")
@@ -720,6 +916,7 @@ kur() {
   ! calisir nvim || adim "mehtap (Neovim teması)" mehtap_kur
   adim "Font: JetBrainsMono Nerd Font" font_kur
   [ -n "${PADROS_DILSIZ-}" ] || adim "Rust, Ruby, Python (ilk seferde büyük indirme)" diller
+  ! calisir ruby || adim "izle (sistem izleyici)" izle_kur
   ! calisir ruby || adim "paylas (QR ile dosya paylaşma)" paylas_kur
   fetch_logo
   calisir fish && chsh -s fish
@@ -898,7 +1095,7 @@ geri() {
     if [ -e "$YEDEK/$d" ] || [ -L "$YEDEK/$d" ]; then cp -P "$YEDEK/$d" "$HOME/$d"; fi
   done
   ! calisir mehtap || mehtap kapat
-  rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM" "$MEHTAP"
+  rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM" "$MEHTAP" "$MASAUSTU" "$MENU"
   fetch_bizim && rm -f "$FETCH" "$FETCH_LOGO.sh" "$FETCH_LOGO.txt"
   mv "$YEDEK" "$YEDEK-$(date +%Y%m%d-%H%M%S)"
   yenile

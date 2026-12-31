@@ -41,6 +41,7 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 - Rust, Ruby ve Python (ilk kurulumun tamamı yaklaşık 300 MB indirir, 1,6 GB yer kaplar)
 - `ae` paketi ve `~/.config/ae/ayar` (paket deposunun adresi)
 - `$PREFIX/bin/guncelle` komutu
+- tmux; ayarı `~/.config/padros/tmux.conf` içinde ayrı durur, kendi `tmux.conf` dosyana dokunulmaz
 - Neovim ve [mehtap](https://github.com/Padrosum/aether-paketler/tree/main/mehtap) teması; varsayılan düzenleyici `nvim` olur. Tema bir kez açılır, `mehtap kapat` dersen `guncelle` onu yeniden açmaz
 - Tor: `gez` siteleri onun üstünden açar
 - Kurulu bütün Termux paketlerini son sürüme yükseltir
@@ -54,6 +55,9 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | Komut | İş |
 |---|---|
 | `padros` | Komut listesi |
+| `menu` | Program, komut, proje ve notlarda arar (Alt+m, tuş sırasındaki ≡ ya da çubuktaki P) |
+| `masaustu [ac\|kapat]` | Termux açılınca tmux masaüstünü getirir ya da düz açar |
+| `izle` | Sistem izleyici: bellek, depolama, çekirdek hızı, pil, Termux süreçleri |
 | `p [ad]` | `~/Projects` içinde projeye atlar |
 | `cek [ad]` | GitHub depolarından birini seçip indirir |
 | `yaz [metin]` | `~/notlar` içine hızlı not |
@@ -70,6 +74,23 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `isim [ad]` | Selamdaki adı değiştirir |
 | `durum` | Ne kurulu, ne eksik, neden |
 | `fastfetch` | Canlanan Padros logosu (bir tuş geçer); cihaz, Android, işlemci, bellek, depolama, paket sayısı, kabuk, açık kalma süresi |
+
+## Masaüstü
+
+![Masaüstü, menü ve izle](masaustu.png)
+
+Termux açılınca alttaki çubukla tmux masaüstü gelir; uygulamadan çıkıp dönünce kaldığın yerden sürer. Android Termux'u
+tamamen kapatırsa açık programlar gider. `masaustu kapat` düz açılışa döndürür.
+
+| Tuş | İş |
+|---|---|
+| Çubuktaki **P**, **sayı**, **+** | Menü, o alan, yeni alan |
+| Alt+1 … Alt+9 | O alana geçer; yoksa yeni alan açar |
+| Alt+m ya da ≡ | Menü |
+| Alt+Enter ya da ◫ | Pencereyi böler (◫ yukarı kaydırılınca ya da Alt+Esc kapatır) |
+| Ctrl+Boşluk, d | Masaüstünden ayrılır, düz kabuk kalır |
+
+Kendi tmux eklerin `~/.config/padros/tmux-ek.conf` dosyasına.
 
 ## Yedek
 

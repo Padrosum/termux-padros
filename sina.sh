@@ -2,7 +2,7 @@
 # Gerçek Termux imajında sınama. ./sina.sh [durum...]  Durumlar ayrı konteynerlerde aynı anda çalışır.
 if [ "${1-}" != ic ]; then
   cd "$(dirname "$0")"; m=$(uname -m); yetki=(); [ $m = aarch64 ] && yetki=(--privileged)
-  [ $# -gt 0 ] || set -- temiz ayna yarim kopuk debsiz yedek
+  [ $# -gt 0 ] || set -- temiz ayna yarim kopuk debsiz yedek masaustu
   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; declare -A is; son=0
   for g; do
     timeout 420 docker run "${yetki[@]}" --rm -v "$PWD:/depo:ro" termux/termux-docker:$m bash /depo/sina.sh ic $g >"$d/$g" 2>&1 & is[$g]=$!
@@ -20,7 +20,7 @@ bekle() { local ad=$1; shift; if "$@"; then echo "ok   $ad"; else echo "HATA $ad
 eksikler() { bash $S durum > d.txt 2>&1; cat d.txt >&2; grep -q 'termux-padros [0-9]' d.txt || echo 'durum çalışmadı'; grep 'Eksik:' d.txt | sed 's/.*Eksik: //; s/, /\n/g' | grep -vxF 'fastfetch (açılmıyor)'; }
 # x86'da gez yoktur; geri kalan eksik olmamalı.
 eksiksiz() { ! eksikler | grep -vx "$([ -n "$arm" ] || echo gez)" | grep .; }
-eksiksiz_dilsiz() { ! eksikler | grep -vxE 'gez|rustc|cargo|ruby|python|paylas' | grep .; }
+eksiksiz_dilsiz() { ! eksikler | grep -vxE 'gez|rustc|cargo|ruby|python|paylas|izle' | grep .; }
 bozuk_ayna() { # açılıyor ama paket listesi yanlış boyutta
   local w a u; w=$(mktemp -d) a=$(dpkg --print-architecture); mkdir -p $w/dists/stable/main/binary-$a
   cp "$(ls $L/*InRelease | head -1)" $w/dists/stable/InRelease; cp $w/dists/stable/InRelease $w/dists/stable/Release
@@ -227,5 +227,56 @@ PY
   ev $A x gonder; bekle "sonraki deneme gider" test $? = 0 -a "$(sayi)" = 4
   echo PUBLIC > ~/gorunur; echo beş > $A/ortak/bes.md
   ev $A x gonder; bekle "herkese açık depoya göndermez" test $? != 0 -a "$(sayi)" = 4
+  ;;
+masaustu) # dıştaki tmux telefon ekranının yerini tutar: 45x34, gerçek tuş ve dokunma
+  apt-get update -qq; apt-get -y -qq -o Dpkg::Options::=--force-confnew full-upgrade; apt-get install -y -qq tmux fish fzf neovim gawk
+  mkdir -p .config/padros .config/fish/conf.d Projects/"a'b c" Projects/KatharsisOS notlar .local/bin
+  source <(sed '$d' termux-padros.sh)
+  fish_ayari; masaustu_ayari; echo Padros > .config/padros/isim
+  # izle'nin kendi sınaması paket deposunda; burada menüden açılması yeter.
+  printf '#!%s\necho SÜREÇ; read -rsn1\n' $PREFIX/bin/bash > .local/bin/izle; chmod 755 .local/bin/izle
+  echo "# not" > notlar/2026-12-31.md
+  export LANG=en_US.UTF-8 TERM=xterm-256color
+  D="tmux -L dis"
+  $D -f /dev/null new -d -s d -x 45 -y 34 "bash --norc"
+  $D set -g status off; $D set -ga terminal-overrides ",*:RGB"; $D set -g mouse off; $D set -g escape-time 0
+  ac() { $D respawn-pane -k -t d "env -u TMUX -u TMUX_PANE TERM=tmux-256color fish -l; echo KAPANDI; sleep 100"; }
+  P="tmux -L padros"
+  b() { local ad=$1; shift; if "$@"; then echo "ok   $ad"; else echo "HATA $ad"; $D capture-pane -t d -p; exit 1; fi; }
+  icinde() { $D capture-pane -t d -p | grep -qF -- "$1"; }
+  bekle_icin() { for i in $(seq 40); do icinde "$1" && return 0; sleep 0.1; done; return 1; }
+  alan() { $P display -p '#{session_windows}:#{window_index}:#{window_panes}'; }
+  esit() { for i in $(seq 25); do [ "$(eval "$1")" = "$2" ] && return 0; sleep 0.1; done; echo "  gelen: $(eval "$1")"; return 1; }
+  dokun() { $D send-keys -t d -l $'\e[<0;'"$1;$2"'M'; $D send-keys -t d -l $'\e[<0;'"$1;$2"'m'; }
+
+  ac; b "açılınca masaüstü gelir" bekle_icin " P "; b "ilk alanda selam var" bekle_icin "komutlar: padros"; sleep 0.5
+  b "tek alan" esit alan 1:1:1
+  $D send-keys -t d M-2; b "Alt+2 yeni alan açar" esit alan 2:2:1; sleep 0.6; b "yeni alanda selam yok" bash -c '! tmux -L dis capture-pane -t d -p | grep -q "komutlar: padros"'
+  $D send-keys -t d M-1; b "Alt+1 döner" esit alan 2:1:1
+  $D send-keys -t d M-Enter; b "Alt+Enter böler" esit alan 2:1:2; sleep 0.5
+  $D send-keys -t d M-m; b "Alt+m menüyü açar" bekle_icin "Neovim"; sleep 0.3
+  $D send-keys -t d -l "izle"; sleep 0.4; $D send-keys -t d Enter
+  b "menüden izle yeni alanda" bekle_icin "SÜREÇ"; b "üç alan" esit alan 3:3:1; sleep 2
+  $D send-keys -t d q; sleep 0.7; b "izle kapanınca kabuk kalır" esit "$P display -p '#{pane_current_command}'" fish
+  $D send-keys -t d M-m; bekle_icin Neovim; $D send-keys -t d -l "a'b"; sleep 0.4; $D send-keys -t d Enter
+  b "tırnaklı proje klasörü açılır" esit "$P display -p '#{pane_current_path}'" "$HOME/Projects/a'b c"
+  $D send-keys -t d M-m; bekle_icin Neovim; $D send-keys -t d -l "paylas"; sleep 0.4; $D send-keys -t d Enter
+  b "parametreli komut satıra yazılır" bekle_icin "❯ paylas"
+  n=$(alan); dokun 3 34; b "P'ye dokununca menü" bekle_icin "Neovim"; $D send-keys -t d Escape; sleep 0.7
+  b "vazgeçince alan değişmez" esit alan "$n"
+  son_satir=$($D capture-pane -t d -p | tail -1); x=$(( $(printf '%s' "${son_satir%%+*}" | wc -m) + 1 ))
+  dokun $x 34; b "+ dokununca yeni alan" esit alan 5:5:1; sleep 0.5; $D send-keys -t d M-6; sleep 0.6
+  b "altı alan çubuğa sığar" bash -c 'tmux -L dis capture-pane -t d -p | tail -1 | grep -qE "P +1 +2 +3 +4 +5 +6 fish +\+.*:"'; $P kill-window -t :6
+  dokun 9 34; b "sayıya dokununca o alan" esit "$P display -p '#{window_index}'" 1
+  $D send-keys -t d M-Escape; b "Alt+Esc bölmeyi kapatır" esit alan 5:1:1
+  $D split-window -t d -h -d "env -u TMUX -u TMUX_PANE fish -l"; sleep 1.5; b "ikinci oturum düz açılır" esit "$P list-clients | wc -l" 1; $D kill-pane -t d.1 2>/dev/null
+  $D send-keys -t d C-Space; sleep 0.1; $D send-keys -t d d; b "ayrılınca düz fish" bekle_icin "❯"; b "oturum sürüyor" $P has-session -t padros
+  ac; b "yeniden açınca kaldığı yerden" esit alan 5:1:1; sleep 0.5
+  $P kill-session -t padros; b "alanlar bitince Termux da kapanır" bekle_icin KAPANDI
+  touch .config/padros/masaustu-kapali; ac; b "kapalıyken düz fish" bekle_icin "komutlar: padros"; b "tmux açılmadı" bash -c '! tmux -L padros has-session 2>/dev/null'
+  $D send-keys -t d -l "menu"; $D send-keys -t d Enter; b "düz fish'te de menü" bekle_icin "Neovim"; $D send-keys -t d -l "KatharsisOS"; sleep 0.4; $D send-keys -t d Enter; sleep 0.4
+  $D send-keys -t d -l "echo [(basename \$PWD)]"; $D send-keys -t d Enter; b "menüden projeye geçer" bekle_icin "[KatharsisOS]"
+  rm .config/padros/masaustu-kapali; printf '#!%s\nexit 1\n' $PREFIX/bin/bash > k; mkdir -p .local/bin; mv k .local/bin/tmux; chmod 755 .local/bin/tmux
+  ac; b "tmux bozuksa düz fish sürer" bekle_icin "komutlar: padros"
   ;;
 esac
