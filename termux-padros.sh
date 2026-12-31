@@ -14,7 +14,7 @@
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.9
+SURUM=2.10
 # Yalnız sınamayı geçen etiketli sürümler burada yayımlanır (.github/workflows/termux.yml).
 KENDI=https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
@@ -40,7 +40,8 @@ DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
 TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd neovim helix lazygit openssh gawk xz-utils curl termux-api fastfetch age tmux
        tor libandroid-execinfo)   # tor paketi bu kitaplığı istemeyi unutuyor, onsuz açılmaz
 DILLER=(rust ruby python)
-KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age tmux izle)
+KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age tmux izle ajan)
+[ "$(uname -m)" != aarch64 ] || KOMUTLAR+=(ajan-zeka)   # model yalnız arm64 için
 
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
@@ -162,6 +163,12 @@ ae_yeni() {
 
 izle_kur() { ae -S aether/izle --needed --noconfirm; }
 paylas_kur() { ae -S aether/paylas --needed --noconfirm; }
+
+# Termux:API'nin Türkçesi; arm64'te telefonda çalışan modelle düz cümle de anlar (63 MB, bir kez iner).
+ajan_kur() {
+  ae -S aether/ajan --needed --noconfirm || return 1
+  [ "$(dpkg --print-architecture)" != aarch64 ] || ! calisir python || ae -S aether/ajan-zeka --needed --noconfirm
+}
 
 # Tema yalnız bir kez açılır: sonradan "mehtap kapat" diyenin seçimi korunur.
 mehtap_kur() {
@@ -688,6 +695,7 @@ nvim|nvim|Neovim|düzenleyici
 izle|izle|İzle|bellek, süreçler
 lazygit|lazygit|Lazygit|git arayüzü
 hx|hx|Helix|düzenleyici
+ajan-zeka|ajan-zeka|Ajana söyle|cümleyle komut
 L
   while IFS='|' read -r a k ad d; do s "$a" "$k" "$Y" $'\uf085' "$ad" "$d"; done <<'L'
 kos|fastfetch|fastfetch|cihaz bilgisi
@@ -1026,6 +1034,7 @@ function padros -d 'Komut listesi'
     __padros_satir $en ffd38a \uf017 'odak [dk]' 'odak sayacı'
     __padros_satir $en ffd38a \uf0ac 'gez [adres]' 'Tor üstünden gezin'
     __padros_satir $en ffd38a \uf1e0 'paylas <ad>' 'QR ile paylaş'
+    __padros_satir $en ffd38a \uf075 'ajan [söz]' 'feneri aç, pil kaç'
     __padros_satir $en ffd38a \uf132 vpn "WireGuard'ı aç"
     __padros_baslik $en 8fe3b4 Sistem ├ ┤
     __padros_satir $en 8fe3b4 \uf019 'indir <ad>' 'paket / dosya'
@@ -1204,6 +1213,7 @@ kur() {
   [ -n "${PADROS_DILSIZ-}" ] || adim "Rust, Ruby, Python (ilk seferde büyük indirme)" diller
   ! calisir ruby || adim "izle (sistem izleyici)" izle_kur
   ! calisir ruby || adim "paylas (QR ile dosya paylaşma)" paylas_kur
+  adim "ajan (telefona Türkçe komut)" ajan_kur
   fetch_logo
   calisir fish && chsh -s fish
   yenile

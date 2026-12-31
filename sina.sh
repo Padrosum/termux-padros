@@ -20,7 +20,7 @@ bekle() { local ad=$1; shift; if "$@"; then echo "ok   $ad"; else echo "HATA $ad
 eksikler() { bash $S durum > d.txt 2>&1; cat d.txt >&2; grep -q 'termux-padros [0-9]' d.txt || echo 'durum çalışmadı'; grep 'Eksik:' d.txt | sed 's/.*Eksik: //; s/, /\n/g' | grep -vxF 'fastfetch (açılmıyor)'; }
 # x86'da gez yoktur; geri kalan eksik olmamalı.
 eksiksiz() { ! eksikler | grep -vx "$([ -n "$arm" ] || echo gez)" | grep .; }
-eksiksiz_dilsiz() { ! eksikler | grep -vxE 'gez|rustc|cargo|ruby|python|paylas|izle' | grep .; }
+eksiksiz_dilsiz() { ! eksikler | grep -vxE 'gez|rustc|cargo|ruby|python|paylas|izle|ajan-zeka' | grep .; }
 bozuk_ayna() { # açılıyor ama paket listesi yanlış boyutta
   local w a u; w=$(mktemp -d) a=$(dpkg --print-architecture); mkdir -p $w/dists/stable/main/binary-$a
   cp "$(ls $L/*InRelease | head -1)" $w/dists/stable/InRelease; cp $w/dists/stable/InRelease $w/dists/stable/Release

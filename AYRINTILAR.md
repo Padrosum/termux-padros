@@ -16,7 +16,8 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 - `~/.termux` içinde renkler, font (JetBrainsMono Nerd Font), tuş sırası ve kısayollar
 - `~/.config/fish/conf.d/padros.fish` ve varsayılan kabuk (fish)
 - `hilal` paketi: `gez` tarayıcısı (kendi paket depomuzdan, arm64)
-- Rust, Ruby ve Python (ilk kurulumun tamamı yaklaşık 300 MB indirir, 1,6 GB yer kaplar)
+- `ajan` ve `ajan-zeka` paketleri; ikincisi 63 MB'lık Padros Needle modelini getirir (arm64). İstemezsen: `ae -R ajan-zeka`; ama `guncelle` onu yeniden kurar
+- Rust, Ruby ve Python (ilk kurulumun tamamı yaklaşık 370 MB indirir, 1,7 GB yer kaplar)
 - `ae` paketi ve `~/.config/ae/ayar` (paket deposunun adresi)
 - `$PREFIX/bin/guncelle` komutu
 - tmux; ayarı `~/.config/padros/tmux.conf` içinde ayrı durur, kendi `tmux.conf` dosyana dokunulmaz
@@ -42,6 +43,7 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `odak [dk]` | Odak sayacı (bildirim için Termux:API uygulaması gerekir) |
 | `gez [adres ya da arama]` | [Hilal](https://github.com/Padrosum/hilal) okuma tarayıcısı (arm64). Tor üstünden açar; `gez --torsuz` bir kez, `gez --tor kapat` kalıcı kapatır |
 | `paylas <dosya>` | Dosya ya da klasörü aynı Wi-Fi'daki cihazlara QR kodla açar |
+| `ajan [cümle]` | Telefona Türkçe komut: `ajan feneri aç`, `ajan pil kaç kaldı`. Cümleyi telefondaki model çözer; okuyan ve zararsız komutlar hemen, ötekiler onayınla çalışır. Kesme işaretli cümleler için yalnız `ajan-zeka` yaz, o sorsun. `ajan yardım` bütün komutlar. Termux:API uygulaması gerekir |
 | `vpn` | WireGuard uygulamasını açar |
 | `indir <paket>` | Paket kurar |
 | `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |

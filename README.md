@@ -19,6 +19,9 @@ Kaydetmediğin iş geri gelmez.
 **Küçük işleri hızla bitir.** Saate dokun; fener, ses ve parlaklık orada.
 `yaz süt al` not alır, `odak 25` sayaç kurar, `paylas foto.jpg` dosyanı aynı Wi-Fi'daki cihazlara QR kodla açar.
 
+**Telefonuna söyle.** `ajan feneri aç`, `ajan pil kaç kaldı`, `ajan htop kur` yaz ya da menüden **Ajana söyle**'yi seç.
+Cümleni telefonun içinde çalışan küçük bir model anlar, internete çıkmaz. Yanılabilir; bu yüzden komutu önce gösterir, bir şeyi değiştirecekse sorar. (64 bit ARM telefonlarda)
+
 **Daha gizli gezin.** `gez` web sayfalarını Tor üstünden, terminalde okunaklı metin olarak açar. (64 bit ARM telefonlarda)
 
 **Telefon değiştir, düzenini taşı.** `yedek gonder` notlarını ve ayarlarını telefonunda şifreler, gizli GitHub depona koyar.
@@ -38,7 +41,7 @@ Yeni telefonda `yedek al` yaz, geri gelsin.
 
 3. **Adını yaz, bitmesini bekle.** Sonra bildirimden **Exit**'e dokun ve Termux'u yeniden aç.
 
-Yaklaşık 300 MB indirir, 1,6 GB yer kaplar; Wi-Fi'da kurmak daha iyi olur. Yarıda kalırsa ikinci satırı yeniden çalıştırman yeterli.
+Yaklaşık 370 MB indirir, 1,7 GB yer kaplar; Wi-Fi'da kurmak daha iyi olur. Yarıda kalırsa ikinci satırı yeniden çalıştırman yeterli.
 
 Fener, ses, parlaklık, pil ve bildirimler için **Termux:API** uygulaması da gerekir. Onu Termux'u aldığın yerden kur.
 
