@@ -9,7 +9,7 @@ Tek dosyalık Termux kurulumu: Luna renkleri, fish, ay evreli açılış ve kıs
 Termux içinde:
 
 ```sh
-curl -fLO https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
+curl -fLO https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
 bash termux-padros.sh
 ```
 
@@ -30,13 +30,14 @@ bash ~/.termux/termux-padros.sh geri
 ```
 
 `geri` paketleri kaldırmaz. Rust, Ruby ve Python'u istemiyorsan kurarken `PADROS_DILSIZ=1` ver.
-Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz kurulum, bozuk ayna, yarım kalmış kurulum, internetsiz başlangıç.
+Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz kurulum, bozuk ayna, yarım kalmış kurulum, internetsiz başlangıç, yedek.
+`guncelle` yalnız bu sınamaların hepsinden geçmiş, etiketli sürümü alır ve SHA-256 özetini denetler.
 
 ## Ne değiştirir
 
 - `~/.termux` içinde renkler, font (JetBrainsMono Nerd Font), tuş sırası ve kısayollar
 - `~/.config/fish/conf.d/padros.fish` ve varsayılan kabuk (fish)
-- `~/.local/bin/gez` olarak Hilal tarayıcısı
+- `hilal` paketi: `gez` tarayıcısı (kendi paket depomuzdan, arm64)
 - Rust, Ruby ve Python (ilk kurulumun tamamı yaklaşık 300 MB indirir, 1,6 GB yer kaplar)
 - `ae` paketi ve `~/.config/ae/ayar` (paket deposunun adresi)
 - `$PREFIX/bin/guncelle` komutu
@@ -64,9 +65,21 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |
 | `ae [ad]` | [ae](https://github.com/Padrosum/aether-paketler): yay benzeri paket yardımcısı, kendi paketlerimiz dahil |
 | `guncelle` | Script'i, Termux paketlerini ve kendi paketlerimizi yeniler, eksikleri tamamlar |
+| `yedek gonder` | Notları ve ayarları şifreleyip gizli GitHub deposuna gönderir |
+| `yedek al` | Son yedeği geri getirir (yeni telefonda da) |
 | `isim [ad]` | Selamdaki adı değiştirir |
 | `durum` | Ne kurulu, ne eksik, neden |
 | `fastfetch` | Cihaz, sistem, işlemci, bellek, depolama, paket sayısı, kabuk, açık kalma süresi |
+
+## Yedek
+
+`yedek gonder` notlarını ve ayarlarını telefonda [age](https://age-encryption.org) ile şifreler, GitHub hesabındaki gizli
+`termux-yedek` deposuna gönderir; depo yoksa açar, herkese açıksa göndermez. Parola yalnız ilk seferde belirlenir.
+**Parolayı unutursan yedek açılmaz.** Yeni telefonda kurulumdan sonra `yedek al` yaz: GitHub girişi ve parola yeter.
+Telefondaki farklı dosyalar silinmez, `~/yedek-oncesi-TARİH` klasörüne taşınır.
+
+Neyin gideceği `~/.config/padros/yedek-liste` dosyasındadır. SSH anahtarları, GitHub girişi, `psifre` kasası ve `gez` geçmişi
+listede yoktur. GitHub dosyaları okuyamaz ama yedeğin boyutunu ve zamanını görür. Eski yedekler depo geçmişinde kalır.
 
 ## Kendine göre
 
@@ -75,6 +88,12 @@ Kurulum adını sorar, selamda onu kullanır. Ad yalnız telefonda (`~/.config/p
 ```
 01-01 Mutlu yıllar!
 ```
+
+## Yeni sürüm
+
+`SURUM`'u artır, dalı gönder, sonra aynı sürümle etiketle: `git tag v2.6 && git push origin v2.6`. Sınamalar geçerse GitHub
+sürümü kendisi yayımlar. `gez`'in yeni sürümü için yalnız [paket deposundaki](https://github.com/Padrosum/aether-paketler)
+`hilal/PKGBUILD` değişir.
 
 ## Lisans
 

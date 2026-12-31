@@ -6,6 +6,7 @@
 #   bash termux-padros.sh guncelle  son sürümü indir, her şeyi yükselt
 #   bash termux-padros.sh durum     ne kurulu, ne eksik
 #   bash termux-padros.sh isim AD   selamdaki adı değiştir
+#   bash termux-padros.sh yedek gonder|al  notları ve ayarları şifreli olarak gizli GitHub deposuna koy / geri getir
 #   bash termux-padros.sh geri      ilk kurulumdan önceki ayarlara dön
 #
 # Her adım kendi başınadır: biri takılırsa ötekiler sürer, sonda neyin eksik kaldığı yazılır.
@@ -13,8 +14,9 @@
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.5
-KENDI=https://raw.githubusercontent.com/Padrosum/termux-padros/main/termux-padros.sh
+SURUM=2.6
+# Yalnız sınamayı geçen etiketli sürümler burada yayımlanır (.github/workflows/termux.yml).
+KENDI=https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
 YEDEK="$HOME/.padros-yedek"
 KOPYA="$HOME/.termux/termux-padros.sh"
@@ -22,19 +24,21 @@ GUNLUK="$HOME/.termux/padros-kurulum.log"
 FETCH="$HOME/.config/fastfetch/config.jsonc"
 ISIM="$HOME/.config/padros/isim"   # yalnız bu cihazda durur
 MEHTAP="$HOME/.config/padros/mehtap-acildi"
+YEDEK_DEPO=termux-yedek                        # GitHub hesabındaki gizli depo
+YEDEK_YER="$HOME/.local/share/padros-yedek"    # onun buradaki kopyası; içinde yalnız şifreli dosya var
+YEDEK_LISTE="$HOME/.config/padros/yedek-liste"
+YEDEK_ALICI="$HOME/.config/padros/yedek-alici" # açık anahtar: şifreler, açamaz
 DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
           .termux/shell .termux/termux-padros.sh .hushlogin
           .config/fish/conf.d/padros.fish .local/bin/gez)
 
-TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd neovim helix lazygit openssh gawk xz-utils curl termux-api fastfetch
+TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd neovim helix lazygit openssh gawk xz-utils curl termux-api fastfetch age
        tor libandroid-execinfo)   # tor paketi bu kitaplığı istemeyi unutuyor, onsuz açılmaz
 DILLER=(rust ruby python)
-KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor)
+KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age)
 
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
-GEZ_URL=https://github.com/Padrosum/hilal/releases/download/v0.2.0/gez-aarch64
-GEZ_SHA=87468a94eecd1a59220b3a9f03de2741c97c659b0a7e72f0b3e6abc6e8a34f6c
 AE_SURUM=0.1.3
 AE_URL=https://github.com/Padrosum/aether-paketler/releases/download/v$AE_SURUM
 AE_SHA_aarch64=143b89a83d0a38a33182039dc0c9fe9d5b6e3de1e6f1e865c56524b2f6245567
@@ -159,10 +163,10 @@ mehtap_kur() {
 }
 
 gez_kur() {
-  local g="$HOME/.local/bin/gez"
   [ "$(dpkg --print-architecture)" = aarch64 ] || { echo "Hilal yalnız arm64 için derlendi."; return 1; }
-  echo "$GEZ_SHA  $g" | sha256sum -c --status 2>/dev/null && return 0
-  mkdir -p "$HOME/.local/bin" && indir_dogrula "$GEZ_URL" "$GEZ_SHA" "$g" && chmod +x "$g"
+  ae -S aether/hilal --needed --noconfirm && "$PREFIX/bin/gez" --surum || return 1
+  # 2.5 ve öncesi buraya koyuyordu; PATH'te önde olduğu için paketi gölgeler. Paket açılmadan silinmez.
+  rm -f "$HOME/.local/bin/gez"
 }
 
 font_kur() {
@@ -426,6 +430,10 @@ function isim -d 'Selamdaki adı değiştir'
     bash ~/.termux/termux-padros.sh isim $argv
 end
 
+function yedek -d 'Notları ve ayarları şifreli yedekle ya da geri getir'
+    bash ~/.termux/termux-padros.sh yedek $argv
+end
+
 function __padros_ek -d 'Adı ", Ad" biçiminde verir; ad yoksa boş'
     set -l ad
     test -r ~/.config/padros/isim; and read ad <~/.config/padros/isim
@@ -464,6 +472,7 @@ function padros -d 'Komut listesi'
     __padros_baslik $en 8fe3b4 Sistem ├ ┤
     __padros_satir $en 8fe3b4 \uf019 'indir <ad>' 'paket / dosya'
     __padros_satir $en 8fe3b4 \uf021 guncelle 'her şeyi yenile'
+    __padros_satir $en 8fe3b4 \uf0c2 yedek 'şifreli, GitHub'
     __padros_satir $en 8fe3b4 \uf00c durum 'ne eksik, neden'
     __padros_satir $en 8fe3b4 \uf129 fastfetch 'cihaz bilgisi'
     __padros_baslik $en 8395fd Git ├ ┤
@@ -634,15 +643,155 @@ kur() {
   return 1
 }
 
-guncelle() {
-  local yeni; yeni=$(mktemp) || return 1
-  if curl -fsSL --retry 3 --connect-timeout 20 -o "$yeni" "$KENDI" && [ -s "$yeni" ] && bash -n "$yeni"; then
-    yaz .termux/termux-padros.sh < "$yeni"
-  else
-    uyar "Yeni sürüme bakılamadı, elimdekiyle sürüyorum."
+# Sınanmış son sürümü indirir. Özeti tutmayan, yarım ya da eldekinden eski dosya kurulmaz.
+kendini_yenile() {
+  local d sha yeni r=1; d=$(mktemp -d) || return 1
+  if curl -fsSL --retry 3 --connect-timeout 20 -o "$d/sha" "$KENDI.sha256" && read -r sha _ < "$d/sha" &&
+     indir_dogrula "$KENDI" "$sha" "$d/s" && bash -n "$d/s"; then
+    yeni=$(sed -n 's/^SURUM=//p' "$d/s"); r=0
+    if dpkg --compare-versions "${yeni:-0}" gt "$SURUM"; then
+      yaz .termux/termux-padros.sh < "$d/s" || r=1
+      [ $r = 1 ] || de "termux-padros $SURUM → $yeni"
+    fi
   fi
-  rm -f "$yeni"
+  rm -rf "$d"; return $r
+}
+
+guncelle() {
+  kendini_yenile || uyar "Yeni sürüm alınamadı, elimdekiyle sürüyorum."
+  [ -s "$KOPYA" ] || yaz .termux/termux-padros.sh < "$0" || return 1
   exec bash "$KOPYA" kur guncelle
+}
+
+# --- yedek: gizli GitHub deposu. Her şey telefondan çıkmadan age ile şifrelenir.
+# Göndermek parola istemez (açık anahtar yeter); geri getirmek ister. Parolayı unutanın yedeği açılmaz.
+
+yedek_git() {
+  git -C "$YEDEK_YER" -c user.name=termux-padros -c user.email=termux-padros@localhost \
+    -c commit.gpgsign=false -c credential.helper= -c credential.helper='!gh auth git-credential' "$@"
+}
+
+# Depo her seferinde sorulur: sonradan herkese açılmışsa hiçbir şey gönderilmez.
+yedek_depo() {
+  local k gor
+  for k in gh git age; do calisir $k || { uyar "$k kurulu değil. Önce: guncelle"; return 1; }; done
+  gh auth status >/dev/null 2>&1 || gh auth login || return 1
+  k=$(gh api user -q .login) && [ -n "$k" ] || { uyar "GitHub'a ulaşılamadı."; return 1; }
+  if ! gor=$(gh repo view "$k/$YEDEK_DEPO" --json visibility -q .visibility 2>&1); then
+    case $gor in *"Could not resolve to a Repository"*) ;; *) uyar "Depoya bakılamadı: $gor"; return 1 ;; esac
+    [ "$1" = gonder ] || { uyar "$k/$YEDEK_DEPO yok; bu hesapta yedek bulunamadı."; return 1; }
+    de "Gizli depo açılıyor: $k/$YEDEK_DEPO"
+    gh repo create "$k/$YEDEK_DEPO" --private >/dev/null || return 1
+    gor=$(gh repo view "$k/$YEDEK_DEPO" --json visibility -q .visibility) || return 1
+  fi
+  [ "$gor" = PRIVATE ] || { uyar "$k/$YEDEK_DEPO gizli değil ($gor). Durdum."; return 1; }
+  if [ ! -d "$YEDEK_YER/.git" ]; then
+    mkdir -p "$YEDEK_YER" && yedek_git init -q -b main || return 1
+  fi
+  yedek_git config remote.origin.url "https://github.com/$k/$YEDEK_DEPO.git"
+  yedek_git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+  yedek_git fetch -q origin || { uyar "Depo okunamadı."; return 1; }
+}
+
+yedek_listesi() {
+  [ -e "$YEDEK_LISTE" ] || yaz .config/padros/yedek-liste <<'EOF'
+# yedek gonder bunları gönderir. Her satır ev klasörüne göre bir dosya ya da klasör; olmayan atlanır.
+notlar
+.config/padros/isim
+.config/padros/yedek-liste
+.config/ozel-gunler
+.config/fish/config.fish
+.config/fish/functions
+.config/ae/ayar
+.config/hilal
+.config/fastfetch/config.jsonc
+.local/share/cepnot
+EOF
+  local y
+  while IFS= read -r y || [ -n "$y" ]; do
+    y=${y%/}
+    case $y in ''|'#'*) continue ;; esac
+    case "/$y/" in //*|*/../*|*/./*) uyar "Listede ev klasörü dışına çıkan satır atlandı: $y"; continue ;; esac
+    if [ -e "$HOME/$y" ]; then printf '%s\0' "$y"; fi
+  done < "$YEDEK_LISTE"
+}
+
+yedek_gonder() {
+  local d kimlik uzak ozet
+  yedek_depo gonder || return 1
+  uzak=$(yedek_git rev-parse -q --verify refs/remotes/origin/main)
+  # Başka telefonun yedeğini görmeden üstüne yazma.
+  if [ -n "$uzak" ] && { [ ! -s "$YEDEK_ALICI" ] || [ "$uzak" != "$(yedek_git rev-parse -q --verify HEAD)" ]; }; then
+    uyar "Depoda bu telefonun görmediği bir yedek var. Önce: yedek al"; return 1
+  fi
+  d=$(mktemp -d) || return 1
+  yedek_listesi > "$d/liste"
+  # -h: ~/notlar ortak depoya bağlantıysa bağlantı değil dosyalar gitsin.
+  tar -C "$HOME" -h --null --verbatim-files-from --sort=name --owner=0 --group=0 --numeric-owner -cf "$d/y.tar" -T "$d/liste" ||
+    { rm -rf "$d"; uyar "Dosyalar toplanamadı."; return 1; }
+  ozet=$(sha256sum < "$d/y.tar")
+  if [ -n "$uzak" ] && [ "$ozet" = "$(cat "$YEDEK_YER/.git/padros-ozet" 2>/dev/null)" ]; then
+    rm -rf "$d"; tamam "Son yedekten beri değişen yok."; return 0
+  fi
+  if [ -z "$uzak" ]; then
+    de "Yedek parolası belirle. Unutursan yedek açılmaz, kurtarma yolu yoktur."
+    echo "  Boş bırakırsan age bir parola üretip gösterir; onu bir yere yaz."
+    kimlik=$(age-keygen 2>/dev/null) && [ -n "$kimlik" ] &&
+      age -p -o "$d/anahtar.age" <<<"$kimlik" && mv "$d/anahtar.age" "$YEDEK_YER/anahtar.age" &&
+      sed -n 's/^# public key: //p' <<<"$kimlik" | yaz .config/padros/yedek-alici && [ -s "$YEDEK_ALICI" ] ||
+      { rm -rf "$d"; uyar "Anahtar oluşturulamadı."; return 1; }
+  fi
+  if ! gzip -n "$d/y.tar" || ! age -R "$YEDEK_ALICI" -o "$d/y.age" "$d/y.tar.gz"; then
+    rm -rf "$d"; uyar "Şifrelenemedi, hiçbir şey gönderilmedi."; return 1
+  fi
+  if [ "$(stat -c %s "$d/y.age")" -gt 95000000 ]; then
+    rm -rf "$d"; uyar "Yedek 95 MB'ı aşıyor, GitHub almaz. Listeyi küçült: $YEDEK_LISTE"; return 1
+  fi
+  mv "$d/y.age" "$YEDEK_YER/yedek.age"; rm -rf "$d"
+  # Gönderilemezse commit geri alınır; yoksa sonraki deneme "görülmemiş yedek" der.
+  if yedek_git add anahtar.age yedek.age && yedek_git commit -q -m yedek && yedek_git push -q origin HEAD:main; then
+    printf '%s\n' "$ozet" > "$YEDEK_YER/.git/padros-ozet"
+    tamam "Şifreli yedek gönderildi. Neyin gittiği: $YEDEK_LISTE"; return 0
+  fi
+  if [ -n "$uzak" ]; then yedek_git reset -q --soft "$uzak"; else yedek_git update-ref -d HEAD; fi
+  uyar "Gönderilemedi."; return 1
+}
+
+yedek_al() {
+  local d kimlik y eski n=0
+  yedek_depo al || return 1
+  yedek_git rev-parse -q --verify refs/remotes/origin/main >/dev/null || { uyar "Depo boş, yedek yok."; return 1; }
+  yedek_git reset -q --hard origin/main || return 1
+  de "Yedek parolası sorulacak."
+  kimlik=$(age -d "$YEDEK_YER/anahtar.age") || { uyar "Açılamadı; dosyalarına dokunulmadı."; return 1; }
+  d=$(mktemp -d) || return 1
+  mkdir "$d/y"
+  if ! age -d -i <(printf '%s\n' "$kimlik") -o "$d/y.tar.gz" "$YEDEK_YER/yedek.age" || ! tar -C "$d/y" -xzf "$d/y.tar.gz"; then
+    rm -rf "$d"; uyar "Yedek açılamadı; dosyalarına dokunulmadı."; return 1
+  fi
+  # Buradaki farklı dosya silinmez, kenara konur.
+  eski="$HOME/yedek-oncesi-$(date +%Y%m%d-%H%M%S)"
+  while IFS= read -r -d '' y; do
+    if [ -e "$HOME/$y" ] || [ -L "$HOME/$y" ]; then
+      cmp -s "$d/y/$y" "$HOME/$y" && continue
+      mkdir -p "$(dirname "$eski/$y")" && mv "$HOME/$y" "$eski/$y" || { rm -rf "$d"; uyar "Durdum: $y kenara konamadı."; return 1; }
+    fi
+    mkdir -p "$(dirname "$HOME/$y")" && cp -a "$d/y/$y" "$HOME/$y" || { rm -rf "$d"; uyar "Durdum: $y yazılamadı."; return 1; }
+    n=$((n+1))
+  done < <(cd "$d/y" && find . \( -type f -o -type l \) -printf '%P\0')
+  rm -rf "$d"
+  sed -n 's/^# public key: //p' <<<"$kimlik" | yaz .config/padros/yedek-alici
+  tamam "$n dosya geldi."
+  [ ! -d "$eski" ] || de "Bu telefondaki farklı hâlleri: $eski"
+}
+
+yedek() {
+  case "${1-}" in
+    gonder|gönder) yedek_gonder ;;
+    al) yedek_al ;;
+    *) echo "yedek gonder   notları ve ayarları şifreleyip gizli GitHub deposuna gönderir"
+       echo "yedek al       son yedeği geri getirir"; return 2 ;;
+  esac
 }
 
 geri() {
@@ -678,8 +827,9 @@ ana() {
     guncelle) guncelle ;;
     durum) durum ;;
     isim) shift; isim "$@" ;;
+    yedek) shift; yedek "$@" ;;
     geri) geri ;;
-    *) sed -n '5,9s/^# \{0,1\}//p' "$0"; return 2 ;;
+    *) sed -n '5,10s/^# \{0,1\}//p' "$0"; return 2 ;;
   esac
 }
 

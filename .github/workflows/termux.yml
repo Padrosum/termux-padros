@@ -7,8 +7,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        durum: [temiz, ayna, yarim, kopuk, debsiz]
+        durum: [temiz, ayna, yarim, kopuk, debsiz, yedek]
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
       - run: chmod -R a+rX . && ./sina.sh ${{ matrix.durum }}
+  # Telefonlardaki guncelle yalnız buradan çıkanı alır: bir sınama kalırsa sürüm yayımlanmaz.
+  yayim:
+    needs: sina
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ETIKET: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          [ "v$(sed -n 's/^SURUM=//p' termux-padros.sh)" = "$ETIKET" ] || { echo "Etiket ile SURUM uyuşmuyor"; exit 1; }
+          sha256sum termux-padros.sh > termux-padros.sh.sha256
+          gh release create "$ETIKET" termux-padros.sh termux-padros.sh.sha256 --verify-tag --title "$ETIKET" --generate-notes

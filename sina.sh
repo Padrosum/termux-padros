@@ -2,7 +2,7 @@
 # Gerçek Termux imajında sınama. ./sina.sh [durum...]  Durumlar ayrı konteynerlerde aynı anda çalışır.
 if [ "${1-}" != ic ]; then
   cd "$(dirname "$0")"; m=$(uname -m); yetki=(); [ $m = aarch64 ] && yetki=(--privileged)
-  [ $# -gt 0 ] || set -- temiz ayna yarim kopuk debsiz
+  [ $# -gt 0 ] || set -- temiz ayna yarim kopuk debsiz yedek
   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; declare -A is; son=0
   for g; do
     timeout 420 docker run "${yetki[@]}" --rm -v "$PWD:/depo:ro" termux/termux-docker:$m bash /depo/sina.sh ic $g >"$d/$g" 2>&1 & is[$g]=$!
@@ -114,9 +114,98 @@ kopuk) # hiç internet yok: ayarlar ve guncelle yine de kurulur; internet gelinc
   unset https_proxy http_proxy
   bekle "başarısızlık söylenir" test $r != 0
   bekle "guncelle bash'te var" test -x $PREFIX/bin/guncelle
-  # Yayındaki değil, sınanan sürüm insin.
-  curl() { :; }; mkdir -p ~/k; printf '#!%s\nfor a; do case $a in */termux-padros/main/*) while [ $# -gt 0 ]; do [ "$1" = -o ] && exec cp /depo/termux-padros.sh "$2"; shift; done;; esac; done\nexec %s "$@"\n' $PREFIX/bin/bash $PREFIX/bin/curl > ~/k/curl; chmod 755 ~/k/curl; unset -f curl
-  PATH=~/k:$PATH PADROS_DILSIZ=1 guncelle; bekle "guncelle tamamladı" eksiksiz_dilsiz
+  # Yayındaki değil, buradaki sürümler insin. ~/yayin, Release sayfasının yerine geçer.
+  mkdir -p ~/k ~/yayin
+  cat > ~/k/curl <<X
+#!$PREFIX/bin/bash
+for a; do case \$a in */termux-padros/releases/latest/download/*) while [ \$# -gt 0 ]; do [ "\$1" = -o ] && exec cp ~/yayin/"\${a##*/}" "\$2"; shift; done;; esac; done
+exec $PREFIX/bin/curl "\$@"
+X
+  chmod 755 ~/k/curl
+  yayinla() { sed "s/^SURUM=.*/SURUM=$1/" /depo/termux-padros.sh > ~/yayin/termux-padros.sh; (cd ~/yayin; sha256sum termux-padros.sh > termux-padros.sh.sha256); }
+  yenile_dene() { (PATH=~/k:$PATH; source <(sed '$d' $S); kendini_yenile); }
+  kurulu() { sed -n 's/^SURUM=//p' $S; }
+  simdi=$(kurulu)
+  yayinla 0.1; yenile_dene; bekle "eski sürüme düşmez" test $? = 0 -a "$(kurulu)" = "$simdi"
+  yayinla 99.1; echo '# kurcalandı' >> ~/yayin/termux-padros.sh
+  yenile_dene; bekle "özeti tutmayan sürüm kurulmaz" test $? != 0 -a "$(kurulu)" = "$simdi"
+  mv $S s.kopya
+  bash -c 'source <(sed "\$d" "$0"); kendini_yenile() { false; }; exec() { [ -s "$KOPYA" ]; }; guncelle' termux-padros.sh
+  bekle "kurulu kopya yoksa guncelle onu koyar" test $? = 0; mv s.kopya $S
+  yayinla 99.2; PATH=~/k:$PATH PADROS_DILSIZ=1 guncelle; bekle "guncelle tamamladı" eksiksiz_dilsiz
+  bekle "yeni sürüm kuruldu" test "$(kurulu)" = 99.2
+  # Eski ~/.local/bin/gez, paket açılmadan silinmez; açılınca silinir ki paketi gölgelemesin.
+  gez_dene() { (source <(sed '$d' $S); dpkg() { echo aarch64; }; eval "ae() { $1; }"; gez_kur); }
+  mkdir -p .local/bin; echo eski > .local/bin/gez; [ -n "$arm" ] || printf '#!%s\necho gez\n' $PREFIX/bin/bash > ~/gez.sahte
+  gez_dene false; bekle "paket kurulamazsa eski gez durur" test $? != 0 -a -e .local/bin/gez
+  [ -n "$arm" ] || install -m755 ~/gez.sahte $PREFIX/bin/gez
+  gez_dene true; bekle "paket gelince eski gez kalkar" test $? = 0 -a ! -e .local/bin/gez
   bekle "kişisel fastfetch ayarı durur" grep -qx "{ }" .config/fastfetch/config.jsonc
+  ;;
+yedek) # gizli depo yerine yerel git deposu, gh yerine taklit; age ve git gerçek
+  apt-get update -qq; apt-get -y -qq -o Dpkg::Options::=--force-confnew full-upgrade; apt-get install -y -qq python git age
+  mkdir -p .termux ~/k; cp termux-padros.sh $S; echo PRIVATE > ~/gorunur; export SINA=$HOME
+  cat > ~/k/gh <<X
+#!$PREFIX/bin/bash
+case "\$1 \$2" in
+  "auth status") ;;
+  "api user") echo ben ;;
+  "repo view") [ -d \$SINA/uzak.git ] || { echo "GraphQL: Could not resolve to a Repository with the name 'x'." >&2; exit 1; }; cat \$SINA/gorunur ;;
+  "repo create") [ "\$4" = --private ] && git init -q --bare -b main \$SINA/uzak.git ;;
+  *) exit 1 ;;
+esac
+X
+  chmod 755 ~/k/gh; export PATH=~/k:$PATH; U=~/uzak.git
+  export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=url.$U.insteadOf GIT_CONFIG_VALUE_0=https://github.com/ben/termux-yedek.git GIT_CONFIG_KEY_1=safe.directory GIT_CONFIG_VALUE_1='*'
+  # age parolayı /dev/tty'den okur: sahte uçbirimde çalıştırılır, her "passphrase" sorusuna bir kez cevap verilir.
+  cat > ucbirim.py <<'PY'
+import os, pty, re, sys
+ev, parola, *k = sys.argv[1:]
+p, f = pty.fork()
+if p == 0:
+    os.environ["HOME"] = ev; os.chdir(ev); os.execvp(k[0], k)
+o = b""; n = 0
+try:
+    while True:
+        o += os.read(f, 1000)
+        while n < len(re.findall(rb"passphrase[^\n]*: ", o)):
+            os.write(f, parola.encode() + b"\n"); n += 1
+except OSError: pass
+sys.stdout.write(o.decode(errors="replace"))
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(p, 0)[1]))
+PY
+  ev() { local h=$1 pr=$2; shift 2; timeout 60 python ~/ucbirim.py "$h" "$pr" bash ~/$S yedek "$@" > ~/c.txt 2>&1; r=$?; echo "--- $h $*: $r"; cat ~/c.txt; return $r; }
+  sayi() { git -C $U rev-list --count main; }
+  A=~/a B=~/b; mkdir -p $A/ortak $A/.config/padros $A/.ssh $B/notlar $B/.config/padros
+  ln -s ortak $A/notlar; echo "gizli satır GIZLIMETIN" > "$A/ortak/çok özel.md"; echo Ayşe > $A/.config/padros/isim; echo OZELANAHTAR > $A/.ssh/id
+  ev $B x al; bekle "yedek yokken al durur" grep -q "yedek bulunamadı" c.txt
+  ev $A "doğru parola 1" gonder; bekle "ilk yedek gider" test $? = 0
+  bekle "depoda yalnız şifreli iki dosya" test "$(git -C $U ls-tree --name-only main | tr '\n' ' ')" = "anahtar.age yedek.age "
+  { git -C $U cat-file --batch-all-objects --batch; git -C $U log --all; } > ham.txt
+  bekle "depoda düz metin yok" bash -c '[ -s ham.txt ] && ! grep -aqE "GIZLIMETIN|AGE-SECRET|Ayşe|özel" ham.txt'
+  bekle "gizli anahtar telefonda düz durmaz" bash -c '! grep -rqa AGE-SECRET ~/a'
+  ev $A x gonder; bekle "değişmeyen yedek yeniden gitmez" test $? = 0 -a "$(sayi)" = 1
+  echo ikinci > $A/ortak/iki.md; ev $A x gonder; bekle "ikinci yedek gitti" test $? = 0 -a "$(sayi)" = 2
+  bekle "ikinci yedek parola sormaz" bash -c '! grep -q passphrase c.txt'
+  echo Başka > $B/.config/padros/isim; echo benim > $B/notlar/iki.md; echo yerel > $B/notlar/uc.md
+  ev $B x gonder; bekle "görülmemiş yedeğin üstüne yazmaz" test $? != 0 -a "$(sayi)" = 2
+  ev $B "yanlış" al; bekle "yanlış parola açmaz, dosyaya dokunmaz" test $? != 0 -a "$(cat $B/notlar/iki.md)" = benim
+  ev $B "doğru parola 1" al; bekle "öbür telefonda açılır" test $? = 0
+  bekle "notlar geldi" grep -q GIZLIMETIN "$B/notlar/çok özel.md"
+  bekle "isim geldi" test "$(cat $B/.config/padros/isim)" = Ayşe
+  bekle "farklı not kenara kondu" test "$(cat $B/yedek-oncesi-*/notlar/iki.md)" = benim
+  bekle "yalnız burada olan not durur" test "$(cat $B/notlar/uc.md)" = yerel
+  bekle "ssh anahtarı yedeğe girmez" test ! -e $B/.ssh
+  ev $B x gonder; bekle "sonra öbür telefon da gönderir" test $? = 0 -a "$(sayi)" = 3
+  echo dört > $A/ortak/dort.md
+  ev $A x gonder; bekle "ilk telefon habersiz ezmez" test $? != 0 -a "$(sayi)" = 3
+  ev $A "doğru parola 1" al; bekle "ilk telefon yenisini alır" test $? = 0 -a "$(cat $A/ortak/uc.md)" = yerel
+  bekle "bağlantı klasör bağlantı kalır" test -L $A/notlar -a "$(cat $A/ortak/dort.md)" = dört
+  printf '#!%s\nexit 1\n' $PREFIX/bin/bash > $U/hooks/pre-receive; chmod 755 $U/hooks/pre-receive
+  ev $A x gonder; bekle "gönderilemeyen yedek söylenir" test $? != 0 -a "$(sayi)" = 3
+  rm $U/hooks/pre-receive
+  ev $A x gonder; bekle "sonraki deneme gider" test $? = 0 -a "$(sayi)" = 4
+  echo PUBLIC > ~/gorunur; echo beş > $A/ortak/bes.md
+  ev $A x gonder; bekle "herkese açık depoya göndermez" test $? != 0 -a "$(sayi)" = 4
   ;;
 esac
