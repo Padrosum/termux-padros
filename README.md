@@ -22,6 +22,8 @@ Kaydetmediğin iş geri gelmez.
 **Telefonuna söyle.** `ajan feneri aç`, `ajan pil kaç kaldı`, `ajan htop kur` yaz ya da menüden **Ajana söyle**'yi seç.
 Cümleni telefonun içinde çalışan küçük bir model anlar, internete çıkmaz. Yanılabilir; bu yüzden komutu önce gösterir, bir şeyi değiştirecekse sorar. (64 bit ARM telefonlarda)
 
+**Bilgisayarınla köprü kur.** `kopru esles` ile bir kez eşle; sonra `kopru gonder foto.jpg` dosyanı, `kopru pano` panondaki metni bilgisayarına şifreli geçirir. Aynı Wi-Fi yeter.
+
 **Daha gizli gezin.** `gez` web sayfalarını Tor üstünden, terminalde okunaklı metin olarak açar. (64 bit ARM telefonlarda)
 
 **Telefon değiştir, düzenini taşı.** `yedek gonder` notlarını ve ayarlarını telefonunda şifreler, gizli GitHub depona koyar.

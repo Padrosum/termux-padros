@@ -44,6 +44,7 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `gez [adres ya da arama]` | [Hilal](https://github.com/Padrosum/hilal) okuma tarayıcısı (arm64). Tor üstünden açar; `gez --torsuz` bir kez, `gez --tor kapat` kalıcı kapatır |
 | `paylas <dosya>` | Dosya ya da klasörü aynı Wi-Fi'daki cihazlara QR kodla açar |
 | `ajan [cümle]` | Telefona Türkçe komut: `ajan feneri aç`, `ajan pil kaç kaldı`. Cümleyi telefondaki model çözer; okuyan ve zararsız komutlar hemen, ötekiler onayınla çalışır. Kesme işaretli cümleler için yalnız `ajan-zeka` yaz, o sorsun. `ajan yardım` bütün komutlar. Termux:API uygulaması gerekir |
+| `kopru gonder <dosya>` | Dosyayı eşleşmiş bilgisayara gönderir ([kopru](https://github.com/Padrosum/kopru)); kapalıysa sırada bekler. `kopru pano`, `kopru bildir`, `kopru durum`, ilk kez `kopru esles`. Eşleştikten sonra Termux açılınca kendiliğinden çalışır; durdurmak için `kopru kapat` |
 | `vpn` | WireGuard uygulamasını açar |
 | `indir <paket>` | Paket kurar |
 | `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |

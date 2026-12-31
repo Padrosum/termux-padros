@@ -14,7 +14,7 @@
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.10
+SURUM=2.11
 # Yalnız sınamayı geçen etiketli sürümler burada yayımlanır (.github/workflows/termux.yml).
 KENDI=https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
@@ -40,7 +40,7 @@ DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
 TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd neovim helix lazygit openssh gawk xz-utils curl termux-api fastfetch age tmux
        tor libandroid-execinfo)   # tor paketi bu kitaplığı istemeyi unutuyor, onsuz açılmaz
 DILLER=(rust ruby python)
-KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age tmux izle ajan)
+KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age tmux izle ajan kopru)
 [ "$(uname -m)" != aarch64 ] || KOMUTLAR+=(ajan-zeka)   # model yalnız arm64 için
 
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
@@ -163,6 +163,8 @@ ae_yeni() {
 
 izle_kur() { ae -S aether/izle --needed --noconfirm; }
 paylas_kur() { ae -S aether/paylas --needed --noconfirm; }
+
+kopru_kur() { ae -S aether/kopru --needed --noconfirm; }
 
 # Termux:API'nin Türkçesi; arm64'te telefonda çalışan modelle düz cümle de anlar (63 MB, bir kez iner).
 ajan_kur() {
@@ -708,6 +710,9 @@ kos|durum|durum|ne eksik, neden
 kos|odak|odak|25 dakika
 kos|cek|cek|GitHub deposu
 yaz|paylas |paylas …|QR ile paylaş
+yaz|kopru gonder |kopru gonder …|bilgisayara dosya
+kos|kopru pano|kopru pano|panoyu bilgisayara
+kos|kopru esles|kopru esles|bilgisayarla eşle
 yaz|indir |indir …|paket / dosya
 kos|yedek gonder|yedek gonder|şifreli yedek
 kos|vpn|vpn|WireGuard
@@ -818,6 +823,9 @@ set -g fish_color_quote 8fe3b4
 set -g fish_color_error ff7d9c
 set -g fish_color_comment 6f6a96
 set -g fish_color_autosuggestion 6f6a96
+
+# Bilgisayarla eşleştiysen köprü Termux'la birlikte açılır.
+type -q kopru; and count ~/.config/kopru/esler/*.json >/dev/null; and kopru ac >/dev/null 2>&1 </dev/null &
 
 type -q zoxide; and zoxide init fish --cmd cd | source
 type -q eza; and alias ls='eza --icons --group-directories-first -1'
@@ -1035,6 +1043,7 @@ function padros -d 'Komut listesi'
     __padros_satir $en ffd38a \uf0ac 'gez [adres]' 'Tor üstünden gezin'
     __padros_satir $en ffd38a \uf1e0 'paylas <ad>' 'QR ile paylaş'
     __padros_satir $en ffd38a \uf075 'ajan [söz]' 'feneri aç, pil kaç'
+    __padros_satir $en ffd38a \uf0c1 kopru 'bilgisayarla dosya, pano'
     __padros_satir $en ffd38a \uf132 vpn "WireGuard'ı aç"
     __padros_baslik $en 8fe3b4 Sistem ├ ┤
     __padros_satir $en 8fe3b4 \uf019 'indir <ad>' 'paket / dosya'
@@ -1214,6 +1223,7 @@ kur() {
   ! calisir ruby || adim "izle (sistem izleyici)" izle_kur
   ! calisir ruby || adim "paylas (QR ile dosya paylaşma)" paylas_kur
   adim "ajan (telefona Türkçe komut)" ajan_kur
+  adim "kopru (bilgisayarla dosya ve pano)" kopru_kur
   fetch_logo
   calisir fish && chsh -s fish
   yenile
