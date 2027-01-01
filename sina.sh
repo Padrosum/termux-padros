@@ -58,6 +58,10 @@ temiz) # yükseltilmemiş, eski paketli, dosya izinleri sıkı Termux
   echo "ok   doktor bozuk ayarı buldu, yedekledi ve onardı"
   mkdir -p "örnek proje"
   (cd "örnek proje" && bekle "Claude Code açılır" ~/.local/bin/claude --version) || exit 1
+  alp() { proot-distro login padros-claude -- sh -c "$1"; }
+  alp 'cd /root/.local/bin && mv claude claude.asil && printf "#!/bin/sh\necho \"[\${ANDROID_ROOT-yok}] \$*\"\n" > claude && chmod 755 claude'
+  ANDROID_ROOT=/system ~/.local/bin/claude "a'b c" > cr.txt 2>&1; cat cr.txt; alp 'cd /root/.local/bin && mv -f claude.asil claude'
+  bekle "Claude ANDROID_ROOT görmez" grep -qF "[yok] a'b c" cr.txt
   git init -q "örnek proje"; bekle "Claude ortamı Termux deposunu okur" proot-distro login padros-claude --work-dir "$HOME/örnek proje" -- git status
   bekle "Claude Code tekrar kurulum" bash termux-padros.sh claude
   echo 'fn main() { println!("rust tamam"); }' > d.rs; rustc d.rs -o d

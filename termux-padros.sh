@@ -16,7 +16,7 @@
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.12
+SURUM=2.13
 # Yalnız sınamayı geçen etiketli sürümler burada yayımlanır (.github/workflows/termux.yml).
 KENDI=https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
@@ -181,6 +181,7 @@ claude_kur() {
   proot-distro login padros-claude -- true >/dev/null 2>&1 ||
     proot-distro install alpine:3.23 --name padros-claude || return 1
   proot-distro login padros-claude -- sh -ec '
+    unset ANDROID_ROOT
     apk info -e bash curl git libgcc libstdc++ ripgrep zstd >/dev/null ||
       apk add --no-cache bash curl git libgcc libstdc++ ripgrep zstd
     export PATH="$HOME/.local/bin:$PATH"
@@ -201,7 +202,8 @@ claude_kur() {
   cat > "$gecici" <<'BASLAT' && chmod 755 "$gecici" && mv -f "$gecici" "$hedef"
 #!/data/data/com.termux/files/usr/bin/bash
 # Padros Claude başlatıcısı
-exec proot-distro login padros-claude --work-dir "$PWD" -- /root/.local/bin/claude "$@"
+# ANDROID_ROOT, PRoot altında Claude Code 2.1.347 ve sonrasını çökertiyor: github.com/anthropics/claude-code/issues/117449
+exec proot-distro login padros-claude --work-dir "$PWD" -- env -u ANDROID_ROOT /root/.local/bin/claude "$@"
 BASLAT
 }
 
