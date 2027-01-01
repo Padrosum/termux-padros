@@ -10,6 +10,7 @@
 #   bash termux-padros.sh geri      ilk kurulumdan önceki ayarlara dön
 #
 # Her adım kendi başınadır: biri takılırsa ötekiler sürer, sonda neyin eksik kaldığı yazılır.
+# PADROS_CLAUDE_YOK=1 verilirse Claude Code ve Alpine atlanır.
 # PADROS_DILSIZ=1 verilirse Rust, Ruby ve Python atlanır.
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
@@ -40,7 +41,8 @@ DOSYALAR=(.termux/colors.properties .termux/termux.properties .termux/font.ttf
 TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd neovim helix lazygit openssh gawk xz-utils curl termux-api fastfetch age tmux
        tor libandroid-execinfo)   # tor paketi bu kitaplığı istemeyi unutuyor, onsuz açılmaz
 DILLER=(rust ruby python)
-KOMUTLAR=(fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age tmux izle ajan kopru)
+DOSYA_PAKETLERI=(yazi 7zip chafa file termux-tools)
+KOMUTLAR=(yazi chafa file dosya doktor fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age tmux izle ajan kopru)
 [ "$(uname -m)" != aarch64 ] || KOMUTLAR+=(ajan-zeka)   # model yalnız arm64 için
 
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
@@ -164,6 +166,43 @@ ae_yeni() {
 izle_kur() { ae -S aether/izle --needed --noconfirm; }
 paylas_kur() { ae -S aether/paylas --needed --noconfirm; }
 
+# Resmî Linux ikilisini Android bağlayıcısı açamaz. Claude kendi Alpine evini kullanır.
+claude_kur() {
+  local hedef="$HOME/.local/bin/claude" gecici
+  case $(uname -m) in aarch64|x86_64) ;; *) uyar "Claude Code bu mimaride atlandı"; return 0 ;; esac
+  if [ -e "$hedef" ] || [ -L "$hedef" ] || calisir claude; then
+    if [ -L "$hedef" ] || [ ! -f "$hedef" ] || ! grep -qxF '# Padros Claude başlatıcısı' "$hedef" 2>/dev/null; then
+      de "Mevcut claude kurulumuna dokunmadım"; return 0
+    fi
+  fi
+  calisir proot-distro || paket_kur proot-distro || return 1
+  proot-distro login padros-claude -- true >/dev/null 2>&1 ||
+    proot-distro install alpine:3.23 --name padros-claude || return 1
+  proot-distro login padros-claude -- sh -ec '
+    apk info -e bash curl git libgcc libstdc++ ripgrep zstd >/dev/null ||
+      apk add --no-cache bash curl git libgcc libstdc++ ripgrep zstd
+    export PATH="$HOME/.local/bin:$PATH"
+    cli="$HOME/.local/bin/claude"
+    if [ -x "$cli" ]; then
+      son=$(curl -fsSL --retry 2 https://downloads.claude.ai/claude-code-releases/latest)
+      mevcut=$("$cli" --version) || mevcut=""
+      if [ -n "$son" ] && [ "${mevcut%% *}" = "$son" ]; then echo "$mevcut"; exit 0; fi
+    fi
+    dosya=$(mktemp)
+    trap "rm -f $dosya" EXIT
+    curl -fsSL --retry 2 -o "$dosya" https://claude.ai/install.sh
+    bash "$dosya" latest
+    "$cli" --version
+  ' || return 1
+  mkdir -p "$HOME/.local/bin" || return 1
+  gecici=$(mktemp "$hedef.XXXXXX") || return 1
+  cat > "$gecici" <<'BASLAT' && chmod 755 "$gecici" && mv -f "$gecici" "$hedef"
+#!/data/data/com.termux/files/usr/bin/bash
+# Padros Claude başlatıcısı
+exec proot-distro login padros-claude --work-dir "$PWD" -- /root/.local/bin/claude "$@"
+BASLAT
+}
+
 kopru_kur() { ae -S aether/kopru --needed --noconfirm; }
 
 # Termux:API'nin Türkçesi; arm64'te telefonda çalışan modelle düz cümle de anlar (63 MB, bir kez iner).
@@ -211,6 +250,63 @@ yedekle() {
   touch "$YEDEK/tamam"
 }
 
+# Kişisel Yazi ayarlarından bağımsız bir profil.
+yerel_komutlar() {
+  local k
+  for k in doktor dosya; do
+    if [ -e "$PREFIX/bin/$k" ] && ! grep -qxF '# Padros Script' "$PREFIX/bin/$k"; then
+      uyar "$k zaten var, üzerine yazmadım"; return 1
+    fi
+    printf '#!%s\n# Padros Script\nexec bash "$HOME/.termux/termux-padros.sh" %s "$@"\n' "$PREFIX/bin/bash" "$k" > "$PREFIX/bin/$k" &&
+      chmod 755 "$PREFIX/bin/$k" || return 1
+  done
+  yaz .config/padros/yazi/keymap.toml <<'EOF'
+[[mgr.prepend_keymap]]
+on = "A"
+run = "shell -- termux-open --chooser %h"
+desc = "Android uygulamasıyla aç"
+EOF
+}
+
+doktor() {
+  local k rapor sorun=0 ayar="$HOME/.config/fish/conf.d/padros.fish"
+  case "$*" in
+    onar)
+      de "Yarım paketleri tamamlıyorum ve bağımlılıkları onarıyorum"
+      dpkg --configure -a --force-confdef --force-confold &&
+        apt_ --no-remove -f install || return 1
+      listeler && apt_ --no-remove --no-install-recommends install "${TEMEL[@]}" "${DOSYA_PAKETLERI[@]}" || return 1
+      yerel_komutlar || return 1
+      if ! fish -n "$ayar" >/dev/null 2>&1 || [ ! -s "$ayar" ]; then
+        if [ -e "$ayar" ]; then
+          local yedek
+          yedek=$(mktemp "$ayar.XXXXXX.bak") && cp "$ayar" "$yedek" || return 1
+          de "Eski fish ayarı: $yedek"
+        fi
+        fish_ayari || return 1
+      fi
+      [ "$(readlink "$HOME/.termux/shell")" = "$PREFIX/bin/fish" ] || chsh -s fish || return 1
+      ;;
+    "") ;;
+    *) echo "Kullanım: doktor [onar]" >&2; return 2 ;;
+  esac
+  de "Paket bütünlüğü ve bağımlılıklar"
+  if rapor=$(dpkg --audit 2>&1) && [ -z "$rapor" ]; then tamam "dpkg temiz"
+  else uyar "dpkg: $rapor"; sorun=1; fi
+  if rapor=$(apt-get -s check 2>&1); then tamam "Bağımlılıklar sağlam"
+  else uyar "$rapor"; sorun=1; fi
+  if fish -n "$ayar" && bash -n "$KOPYA" && [ -s "$HOME/.config/padros/yazi/keymap.toml" ]; then
+    tamam "Fish, Padros Script ve dosya ayarları"
+  else uyar "Yapılandırmayı kontrol et"; sorun=1; fi
+  for k in 7z termux-open; do calisir "$k" || { uyar "$k eksik"; sorun=1; }; done
+  durum || sorun=1
+  if [ "$sorun" = 1 ]; then
+    if [ $# = 0 ]; then uyar "Temel paketler ve ayarlar için: doktor onar"
+    else uyar "Kalan eksikler için: guncelle"; fi
+  fi
+  return "$sorun"
+}
+
 ayarlar() {
   # Yedek alınamadıysa hiçbir ayarın üstüne yazma.
   yedekle || { echo "Yedek alınamadı, ayarlara dokunmadım."; return 1; }
@@ -219,6 +315,7 @@ ayarlar() {
   # Gerçek komut: fish kurulamasa da bash'te çalışır.
   printf '#!%s\nexec bash "$HOME/.termux/termux-padros.sh" guncelle\n' "$PREFIX/bin/bash" > "$PREFIX/bin/guncelle" &&
     chmod 755 "$PREFIX/bin/guncelle" || return 1
+  yerel_komutlar || return 1
   aether_renkte || renkler || return 1
   tuslar && fish_ayari && fetch_ayari && masaustu_ayari
 }
@@ -693,11 +790,14 @@ M='197;164;255' Y='143;227;180' S='255;211;138' K='229;72;77' G='111;106;150'
 liste() {
   local a k ad d
   while IFS='|' read -r a k ad d; do var "$k" && s kos "$a" "$M" $'\uf120' "$ad" "$d"; done <<'L'
+dosya|dosya|Dosyalar|Yazi dosya yöneticisi
+doktor|doktor|Sistem doktoru|paket ve ayar denetimi
 nvim|nvim|Neovim|düzenleyici
 izle|izle|İzle|bellek, süreçler
 lazygit|lazygit|Lazygit|git arayüzü
 hx|hx|Helix|düzenleyici
 ajan-zeka|ajan-zeka|Ajana söyle|cümleyle komut
+claude|claude|Claude Code|proje klasöründe çalış
 L
   while IFS='|' read -r a k ad d; do s "$a" "$k" "$Y" $'\uf085' "$ad" "$d"; done <<'L'
 kos|fastfetch|fastfetch|cihaz bilgisi
@@ -1043,9 +1143,12 @@ function padros -d 'Komut listesi'
     __padros_satir $en ffd38a \uf0ac 'gez [adres]' 'Tor üstünden gezin'
     __padros_satir $en ffd38a \uf1e0 'paylas <ad>' 'QR ile paylaş'
     __padros_satir $en ffd38a \uf075 'ajan [söz]' 'feneri aç, pil kaç'
+    type -q claude; and __padros_satir $en ffd38a \uf121 claude 'Claude Code'
     __padros_satir $en ffd38a \uf0c1 kopru 'bilgisayarla dosya, pano'
     __padros_satir $en ffd38a \uf132 vpn "WireGuard'ı aç"
     __padros_baslik $en 8fe3b4 Sistem ├ ┤
+    __padros_satir $en 8fe3b4 \uf07b dosya 'Yazi, A ile Android'
+    __padros_satir $en 8fe3b4 \uf0f1 doktor 'denetle, onar'
     __padros_satir $en 8fe3b4 \uf019 'indir <ad>' 'paket / dosya'
     __padros_satir $en 8fe3b4 \uf021 guncelle 'her şeyi yenile'
     __padros_satir $en 8fe3b4 \uf0c2 yedek 'şifreli, GitHub'
@@ -1179,7 +1282,7 @@ durum() {
     y=$(PATH="$HOME/.local/bin:$PATH" command -v "$k") || { eksik+=("$k"); continue; }
     # Var olması yetmez: açılmayan program da eksiktir.
     case $k in
-      ae) "$y" -V ;; gez) "$y" --surum ;; ssh) "$y" -V ;; mehtap) "$y" -h ;; tmux) "$y" -V ;; guncelle) [ -s "$KOPYA" ] ;; *) "$y" --version ;;
+      ae) "$y" -V ;; gez) "$y" --surum ;; ssh) "$y" -V ;; mehtap) "$y" -h ;; tmux) "$y" -V ;; guncelle|doktor) [ -s "$KOPYA" ] ;; *) "$y" --version ;;
     esac </dev/null >/dev/null 2>&1 || eksik+=("$k (açılmıyor)")
   done
   [ -s "$HOME/.config/fish/conf.d/padros.fish" ] || eksik+=("fish ayarı")
@@ -1212,6 +1315,7 @@ kur() {
       adim "Termux paketleri" apt_ full-upgrade
     fi
     adim "Temel paketler" paket_kur "${TEMEL[@]}"
+    adim "Yazi, arşiv ve görsel önizleme" apt_ --no-install-recommends install "${DOSYA_PAKETLERI[@]}"
   fi
   if adim "ae paket yardımcısı" ae_kur && [ "${1-}" = guncelle ] && [ -t 0 ]; then
     de "Kendi paketlerimiz"; ae -Sua || SORUN+=("Kendi paketlerimiz")
@@ -1224,6 +1328,7 @@ kur() {
   ! calisir ruby || adim "paylas (QR ile dosya paylaşma)" paylas_kur
   adim "ajan (telefona Türkçe komut)" ajan_kur
   adim "kopru (bilgisayarla dosya ve pano)" kopru_kur
+  [ -n "${PADROS_DILSIZ-}" ] || [ -n "${PADROS_CLAUDE_YOK-}" ] || adim "Claude Code (Alpine Linux)" claude_kur
   fetch_logo
   calisir fish && chsh -s fish
   yenile
@@ -1400,7 +1505,15 @@ geri() {
     rm -f "$HOME/$d"
     if [ -e "$YEDEK/$d" ] || [ -L "$YEDEK/$d" ]; then cp -P "$YEDEK/$d" "$HOME/$d"; fi
   done
+  if [ -f "$HOME/.local/bin/claude" ] && grep -qxF "# Padros Claude başlatıcısı" "$HOME/.local/bin/claude"; then
+    rm -f "$HOME/.local/bin/claude"
+    de "Claude Code verileri padros-claude ortamında kaldı."
+  fi
   ! calisir mehtap || mehtap kapat
+  for d in doktor dosya; do
+    grep -qxF '# Padros Script' "$PREFIX/bin/$d" 2>/dev/null && rm -f "$PREFIX/bin/$d"
+  done
+  rm -f "$HOME/.config/padros/yazi/keymap.toml"
   rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM" "$MEHTAP" "$MASAUSTU" "$MENU" "$MASA" "$DUZEN"
   rm -rf "$HOME/.cache/padros"
   fetch_bizim && rm -f "$FETCH" "$FETCH_LOGO.sh" "$FETCH_LOGO.txt"
@@ -1421,6 +1534,9 @@ ana() {
   case "${1:-kur}" in
     kur) kur "${2-}" ;;
     guncelle) guncelle ;;
+    doktor) shift; doktor "$@" ;;
+    dosya) shift; export YAZI_CONFIG_HOME="$HOME/.config/padros/yazi"; exec yazi "$@" ;;
+    claude) claude_kur ;;
     durum) durum ;;
     isim) shift; isim "$@" ;;
     yedek) shift; yedek "$@" ;;

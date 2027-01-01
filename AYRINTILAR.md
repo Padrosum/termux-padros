@@ -17,7 +17,8 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 - `~/.config/fish/conf.d/padros.fish` ve varsayılan kabuk (fish)
 - `hilal` paketi: `gez` tarayıcısı (kendi paket depomuzdan, arm64)
 - `ajan` ve `ajan-zeka` paketleri; ikincisi 63 MB'lık Padros Needle modelini getirir (arm64). İstemezsen: `ae -R ajan-zeka`; ama `guncelle` onu yeniden kurar
-- Rust, Ruby ve Python (ilk kurulumun tamamı yaklaşık 370 MB indirir, 1,7 GB yer kaplar)
+- Rust, Ruby ve Python (Claude Code hariç ilk kurulum yaklaşık 370 MB indirir, 1,7 GB yer kaplar)
+- Claude Code, ayrı bir Alpine ortamında resmî betikle kurulur. Atlamak için kurulumdan önce `export PADROS_CLAUDE_YOK=1` çalıştır. Alpine için gereken proot-distro, Python’a bağlı olduğundan `PADROS_DILSIZ=1` de Claude Code kurulumunu atlar.
 - `ae` paketi ve `~/.config/ae/ayar` (paket deposunun adresi)
 - `$PREFIX/bin/guncelle` komutu
 - tmux; ayarı `~/.config/padros/tmux.conf` içinde ayrı durur, kendi `tmux.conf` dosyana dokunulmaz
@@ -53,6 +54,9 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `yedek gonder` | Notları ve ayarları şifreleyip gizli GitHub deposuna gönderir |
 | `yedek al` | Son yedeği geri getirir (yeni telefonda da) |
 | `isim [ad]` | Selamdaki adı değiştirir |
+| `dosya [dizin]` | Termux’un Yazi paketi. `A` Android uygulama seçicisini açar. Bu kısayol için ayrı profil kullanılır, `yazi` kişisel ayarlarınla açılır. Görsel önizleme terminale göre değişir. |
+| `doktor` | dpkg ve APT sorunlarını, eksik komutları ve ayarları değişiklik yapmadan denetler. Sorun varsa 1 döner. |
+| `doktor onar` | Yarım kurulumları tamamlar, paket listelerini yeniler, bağımlılıkları ve temel paketleri onarır. Padros komutlarını ve Yazi profilini yeniler. Bozuk Fish dosyasını yanına yedekler, varsayılan kabuğu Fish yapar. Kalan eksikler için `guncelle` çalıştır. |
 | `durum` | Ne kurulu, ne eksik, neden |
 | `fastfetch` | Canlanan Padros logosu (bir tuş geçer); cihaz, Android, işlemci, bellek, depolama, paket sayısı, kabuk, açık kalma süresi |
 

@@ -32,12 +32,33 @@ h.test(h.SimpleHTTPRequestHandler, h.ThreadingHTTPServer, port=8099)' >/dev/null
   printf 'WEIGHT=1\nMAIN="http://127.0.0.1:8099"\n' > $PREFIX/etc/termux/chosen_mirrors
   echo "deb http://127.0.0.1:8099 stable main" > $PREFIX/etc/apt/sources.list
 }
+# Büyük Linux indirmesini yalnız temiz kurulumda yap.
+[ "$2" = temiz ] || export PADROS_CLAUDE_YOK=1
 case $2 in
 temiz) # yükseltilmemiş, eski paketli, dosya izinleri sıkı Termux
   umask 077
   echo 'eski=1' > .termux/termux.properties 2>/dev/null || { mkdir -p .termux; echo 'eski=1' > .termux/termux.properties; }
   bash termux-padros.sh
   bekle "her komut çalışır" eksiksiz
+  bekle "Yazi yerel" dosya --version
+  bekle "Android açıcı" grep -q 'termux-open --chooser %h' ~/.config/padros/yazi/keymap.toml
+  bekle "arşiv" 7z a deneme.zip termux-padros.sh
+  bekle "arşiv doğrulama" 7z t deneme.zip
+  bekle "görsel önizleme" chafa --version
+  bekle "doktor" test -x "$PREFIX/bin/doktor"
+  (
+    source <(sed '$d' termux-padros.sh)
+    KOMUTLAR=(dosya yazi doktor fish)
+    doktor || exit 1
+    echo if > .config/fish/conf.d/padros.fish
+    doktor && exit 1
+    grep -qx if .config/fish/conf.d/padros.fish || exit 1
+    doktor onar && grep -qx if .config/fish/conf.d/padros.fish.*.bak
+  ) || exit 1
+  echo "ok   doktor bozuk ayarı buldu, yedekledi ve onardı"
+  mkdir -p "örnek proje"
+  (cd "örnek proje" && bekle "Claude Code açılır" ~/.local/bin/claude --version) || exit 1
+  bekle "Claude Code tekrar kurulum" bash termux-padros.sh claude
   echo 'fn main() { println!("rust tamam"); }' > d.rs; rustc d.rs -o d
   bekle "rust derler" test "$(./d)" = "rust tamam"
   fish -ic "fish_greeting; padros; durum; yaz deneme" > c.txt 2>&1; cat c.txt
@@ -91,6 +112,7 @@ PY
   bekle "dar ekranda yazı yok" bash -c 'grep -q Scripting canli.txt && ! grep -q Scripting dar.txt'
   bekle "seçenekle düz fastfetch" bash -c 'PATH=~/k:$PATH fish -ic "fastfetch --version" 2>/dev/null | grep -qx "BILGI --version"'
   bash $S geri
+  bekle "geri: dosya ve doktor gitti" test ! -e "$PREFIX/bin/dosya" -a ! -e "$PREFIX/bin/doktor"
   bekle "geri: fastfetch ayarı gitti" test ! -e .config/fastfetch/config.jsonc -a ! -e .config/fastfetch/padros-logo.sh -a ! -e .config/fastfetch/padros-logo.txt
   bekle "geri: tema kapandı" test "$(tema)" = yok
   bekle "geri: eski ayar döndü" grep -qx eski=1 .termux/termux.properties
