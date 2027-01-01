@@ -2,7 +2,7 @@
 # Gerçek Termux imajında sınama. ./sina.sh [durum...]  Durumlar ayrı konteynerlerde aynı anda çalışır.
 if [ "${1-}" != ic ]; then
   cd "$(dirname "$0")"; m=$(uname -m); yetki=(); [ $m = aarch64 ] && yetki=(--privileged)
-  [ $# -gt 0 ] || set -- temiz ayna yarim kopuk debsiz yedek masaustu
+  [ $# -gt 0 ] || set -- temiz ayna yarim kopuk debsiz yedek beyin masaustu
   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; declare -A is; son=0
   for g; do
     timeout 420 docker run "${yetki[@]}" --rm -v "$PWD:/depo:ro" termux/termux-docker:$m bash /depo/sina.sh ic $g >"$d/$g" 2>&1 & is[$g]=$!
@@ -58,6 +58,7 @@ temiz) # yükseltilmemiş, eski paketli, dosya izinleri sıkı Termux
   echo "ok   doktor bozuk ayarı buldu, yedekledi ve onardı"
   mkdir -p "örnek proje"
   (cd "örnek proje" && bekle "Claude Code açılır" ~/.local/bin/claude --version) || exit 1
+  git init -q "örnek proje"; bekle "Claude ortamı Termux deposunu okur" proot-distro login padros-claude --work-dir "$HOME/örnek proje" -- git status
   bekle "Claude Code tekrar kurulum" bash termux-padros.sh claude
   echo 'fn main() { println!("rust tamam"); }' > d.rs; rustc d.rs -o d
   bekle "rust derler" test "$(./d)" = "rust tamam"
@@ -183,6 +184,49 @@ X
   [ -n "$arm" ] || install -m755 ~/gez.sahte $PREFIX/bin/gez
   gez_dene true; bekle "paket gelince eski gez kalkar" test $? = 0 -a ! -e .local/bin/gez
   bekle "kişisel fastfetch ayarı durur" grep -qx "{ }" .config/fastfetch/config.jsonc
+  ;;
+beyin) # asya: yerel uzak depo, taklit gh ve claude; git gerçek
+  apt-get update -qq; apt-get -y -qq -o Dpkg::Options::=--force-confnew full-upgrade; apt-get install -y -qq git python
+  mkdir -p .termux ~/k; cp termux-padros.sh $S; U=~/uzak.git; git init -q --bare -b main $U
+  export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'
+  pc() { git -C ~/pc -c user.name=pc -c user.email=pc@x "$@"; }
+  git clone -q $U ~/pc 2>/dev/null; echo bir > ~/pc/not.md; pc add -A; pc commit -qm bir; pc push -q origin HEAD:main
+  printf '#!%s\ncase "$1 $2" in "auth status") ;; "api user") echo "ben 7" ;; "repo clone") echo "$3" > ~/klonlanan; git clone -q ~/uzak.git "$4" ;; *) exit 1 ;; esac\n' $PREFIX/bin/bash > ~/k/gh
+  printf '#!%s\n{ pwd; printf "%%s\\n" "${@:3}"; } > ~/claude.txt\n' $PREFIX/bin/bash > ~/k/claude
+  chmod 755 ~/k/*; export PATH=~/k:$PATH; a() { bash ~/$S asya "$@" > ~/c.txt 2>&1 </dev/null; r=$?; echo "--- asya $*: $r"; cat ~/c.txt; return $r; }
+  T=~/Projects/Beyin
+  a; bekle "yol yokken durur, söyler" grep -q "asya yol" c.txt
+  python - <<'P'
+import os, pty
+p, f = pty.fork()
+if p == 0: os.execvp("bash", ["bash", ".termux/termux-padros.sh", "asya", "yol"])
+o = b""
+while "❯".encode() not in o: o += os.read(f, 1000)
+os.write(f, b"  ben/Beyin \n")
+try:
+    while True: o += os.read(f, 1000)
+except OSError: pass
+P
+  bekle "yol sorulur ve kaydedilir" test "$(cat .config/padros/beyin)" = ben/Beyin
+  a turna ne durumda; bekle "depo iner, claude içinde açılır" test "$(sed -n 1p claude.txt)" = "$T" -a "$(cat klonlanan)" = ben/Beyin
+  bekle "soru tek parça gider" test "$(sed -n 2p claude.txt)" = "turna ne durumda"
+  a -c; bekle "claude seçenekleri geçer" test "$(sed -n 2p claude.txt)" = -c
+  echo iki > ~/pc/iki.md; pc add -A; pc commit -qm iki; pc push -q origin HEAD:main
+  a; bekle "açılışta çeker" test -e $T/iki.md; bekle "açılış göndermez" test "$(git -C $U rev-list --count main)" = 2
+  a push; bekle "değişiklik yokken göndermez" grep -q "değişiklik yok" c.txt
+  echo telefon > $T/tel.md; a push; bekle "telefondaki not gider" test "$(git -C $U show main:tel.md)" = telefon
+  bekle "yazan GitHub hesabı" test "$(git -C $U log -1 --format='%an %ae' main)" = "ben 7+ben@users.noreply.github.com"
+  pc pull -q origin main; echo pc > ~/pc/pc.md; pc add -A; pc commit -qm pc; pc push -q origin HEAD:main
+  echo telefon2 > $T/tel2.md; a push; bekle "ayrı değişiklikler birleşir" test "$(git -C $U show main:tel2.md main:pc.md | tr '\n' ' ')" = "telefon2 pc "
+  pc pull -q origin main; echo pc-hali > ~/pc/not.md; pc commit -qam c; pc push -q origin HEAD:main; echo tel-hali > $T/not.md
+  a; bekle "gönderilmemiş notun üstüne yazmaz" test "$(cat $T/not.md)" = tel-hali; bekle "yine de açılır" test "$(sed -n 1p claude.txt)" = "$T"
+  a push; bekle "çatışma gönderilmez" test $? != 0 -a "$(git -C $U show main:not.md)" = pc-hali
+  bekle "çatışmada iki taraf da durur" test "$(cat $T/not.md)" = tel-hali -a ! -e $T/.git/MERGE_HEAD; bekle "çatışan dosya söylenir" grep -q not.md c.txt
+  git -C $T -c user.name=x -c user.email=x@x merge -q -X ours --no-edit '@{u}'; a push; bekle "çözülünce gider" test "$(git -C $U show main:not.md)" = tel-hali
+  mv $U ~/yok.git; a; bekle "internetsiz de açılır" grep -q "son hâli" c.txt; echo cevrimdisi > $T/c.md; a push; bekle "internetsiz push kaybetmez" test $? != 0 -a -e $T/c.md
+  mv ~/yok.git $U; a push; bekle "sonra gider" test "$(git -C $U show main:c.md)" = cevrimdisi
+  mkdir -p ~/"düz klasör"; a yol '~/düz klasör'; a; bekle "git olmayan klasör de açılır" test "$(sed -n 1p claude.txt)" = ~/"düz klasör"
+  a push; bekle "orada push durur" test $? != 0
   ;;
 yedek) # gizli depo yerine yerel git deposu, gh yerine taklit; age ve git gerçek
   apt-get update -qq; apt-get -y -qq -o Dpkg::Options::=--force-confnew full-upgrade; apt-get install -y -qq python git age

@@ -46,6 +46,7 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `paylas <dosya>` | Dosya ya da klasörü aynı Wi-Fi'daki cihazlara QR kodla açar |
 | `ajan [cümle]` | Telefona Türkçe komut: `ajan feneri aç`, `ajan pil kaç kaldı`. Cümleyi telefondaki model çözer; okuyan ve zararsız komutlar hemen, ötekiler onayınla çalışır. Kesme işaretli cümleler için yalnız `ajan-zeka` yaz, o sorsun. `ajan yardım` bütün komutlar. Termux:API uygulaması gerekir |
 | `kopru gonder <dosya>` | Dosyayı eşleşmiş bilgisayara gönderir ([kopru](https://github.com/Padrosum/kopru)); kapalıysa sırada bekler. `kopru pano`, `kopru bildir`, `kopru durum`, ilk kez `kopru esles`. Eşleştikten sonra Termux açılınca kendiliğinden çalışır; durdurmak için `kopru kapat` |
+| `asya [soru]` | İkinci beynini GitHub’dan çeker, Claude Code’u içinde açar: `asya turna ne durumda`. `asya push` değişiklikleri gönderir, `asya yol` yerini değiştirir |
 | `vpn` | WireGuard uygulamasını açar |
 | `indir <paket>` | Paket kurar |
 | `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |
@@ -86,6 +87,17 @@ paket güncellemesi. Pil ve fener, ses, parlaklık için Termux:API uygulaması 
 | Ctrl+Boşluk, d | Masaüstünden ayrılır, düz kabuk kalır |
 
 Kendi tmux eklerin `~/.config/padros/tmux-ek.conf` dosyasına.
+
+## İkinci beyin
+
+Notların bir git deposundaysa (Obsidian kasası gibi) `asya` onu telefonda açar. Kurulum **ikinci beyin yolunu** sorar; GitHub deposu
+(`ad/depo`) ya da telefondaki bir klasör yazabilirsin. Boş bırakırsan sonra `asya yol` ile ayarlarsın. Depo ilk `asya`da
+`~/Projects` altına iner.
+
+- `asya` yalnız çeker, kendiliğinden hiçbir şey göndermez. İnternet yoksa telefondaki son hâli açar.
+- `asya push` depodaki bütün değişiklikleri (`.gitignore` dışında) commit'ler, uzaktakiyle birleştirir ve gönderir. Aynı satır iki
+  cihazda da değiştiyse durur, iki hâli de korur.
+- Claude Code gerekir; notlarını okuduğunda içerikleri Anthropic'e gider.
 
 ## Yedek
 

@@ -26,6 +26,8 @@ Cümleni telefonun içinde çalışan küçük bir model anlar, internete çıkm
 
 **Sorunu bul ve onar.** `doktor` paketleri, bağımlılıkları ve ayarları denetler. `doktor onar` yarım kalan paket kurulumlarını tamamlar, eksik temel paketleri kurar ve hatalı Padros Fish ayarını yedekleyip yeniler.
 
+**İkinci beynini yanında taşı.** Notların GitHub’daysa `asya` yaz: son hâlini çeker, Claude Code’u içinde açar. “Projem ne durumda?” diye sor, not aldır; `asya push` ile gönder.
+
 **Claude Code ile çalış.** Proje klasöründe `claude` yaz. İlk açılışta Anthropic hesabınla giriş yap. Padros Script, ARM64 ve x86_64 cihazlarda `proot-distro` ile ayrı bir Alpine Linux ortamı (`padros-claude`) kurar. [Resmî betik](https://claude.ai/install.sh) güncel sürümü oraya indirir. Claude komutları Alpine içinde çalıştırır ve Termux dosyalarına erişebilir. `guncelle` yeni sürüm varsa kurulumu yeniler. Mevcut başka bir `claude` kurulumuna dokunulmaz.
 
 Kurulumu atlamak için `export PADROS_CLAUDE_YOK=1` kullan. Yalnız Claude Code kurulumunu tekrar denemek için `bash ~/.termux/termux-padros.sh claude` çalıştır. `geri` başlatıcıyı kaldırır, oturum verilerini içeren Alpine ortamını korur.

@@ -6,6 +6,7 @@
 #   bash termux-padros.sh guncelle  son sürümü indir, her şeyi yükselt
 #   bash termux-padros.sh durum     ne kurulu, ne eksik
 #   bash termux-padros.sh isim AD   selamdaki adı değiştir
+#   bash termux-padros.sh asya [yol|push]  ikinci beynini Claude ile aç / yerini değiştir / gönder
 #   bash termux-padros.sh yedek gonder|al  notları ve ayarları şifreli olarak gizli GitHub deposuna koy / geri getir
 #   bash termux-padros.sh geri      ilk kurulumdan önceki ayarlara dön
 #
@@ -15,7 +16,7 @@
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.11
+SURUM=2.12
 # Yalnız sınamayı geçen etiketli sürümler burada yayımlanır (.github/workflows/termux.yml).
 KENDI=https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
@@ -29,6 +30,7 @@ MENU="$HOME/.config/padros/menu.sh"
 MASA="$HOME/.config/padros/masa.sh"
 DUZEN="$HOME/.config/padros/duzen"
 ISIM="$HOME/.config/padros/isim"   # yalnız bu cihazda durur
+BEYIN="$HOME/.config/padros/beyin" # ikinci beyin: klasör yolu ya da GitHub deposu
 MEHTAP="$HOME/.config/padros/mehtap-acildi"
 YEDEK_DEPO=termux-yedek                        # GitHub hesabındaki gizli depo
 YEDEK_YER="$HOME/.local/share/padros-yedek"    # onun buradaki kopyası; içinde yalnız şifreli dosya var
@@ -42,7 +44,7 @@ TEMEL=(fish git gh fzf zoxide eza bat ripgrep fd neovim helix lazygit openssh ga
        tor libandroid-execinfo)   # tor paketi bu kitaplığı istemeyi unutuyor, onsuz açılmaz
 DILLER=(rust ruby python)
 DOSYA_PAKETLERI=(yazi 7zip chafa file termux-tools)
-KOMUTLAR=(yazi chafa file dosya doktor fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age tmux izle ajan kopru)
+KOMUTLAR=(yazi chafa file dosya doktor asya fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age tmux izle ajan kopru)
 [ "$(uname -m)" != aarch64 ] || KOMUTLAR+=(ajan-zeka)   # model yalnız arm64 için
 
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
@@ -253,7 +255,7 @@ yedekle() {
 # Kişisel Yazi ayarlarından bağımsız bir profil.
 yerel_komutlar() {
   local k
-  for k in doktor dosya; do
+  for k in doktor dosya asya; do
     if [ -e "$PREFIX/bin/$k" ] && ! grep -qxF '# Padros Script' "$PREFIX/bin/$k"; then
       uyar "$k zaten var, üzerine yazmadım"; return 1
     fi
@@ -798,6 +800,7 @@ lazygit|lazygit|Lazygit|git arayüzü
 hx|hx|Helix|düzenleyici
 ajan-zeka|ajan-zeka|Ajana söyle|cümleyle komut
 claude|claude|Claude Code|proje klasöründe çalış
+asya|asya|Asya|ikinci beynin, Claude ile
 L
   while IFS='|' read -r a k ad d; do s "$a" "$k" "$Y" $'\uf085' "$ad" "$d"; done <<'L'
 kos|fastfetch|fastfetch|cihaz bilgisi
@@ -815,6 +818,7 @@ kos|kopru pano|kopru pano|panoyu bilgisayara
 kos|kopru esles|kopru esles|bilgisayarla eşle
 yaz|indir |indir …|paket / dosya
 kos|yedek gonder|yedek gonder|şifreli yedek
+kos|asya push|asya push|ikinci beyni gönder
 kos|vpn|vpn|WireGuard
 kos|padros|padros|komut listesi
 L
@@ -1144,6 +1148,7 @@ function padros -d 'Komut listesi'
     __padros_satir $en ffd38a \uf1e0 'paylas <ad>' 'QR ile paylaş'
     __padros_satir $en ffd38a \uf075 'ajan [söz]' 'feneri aç, pil kaç'
     type -q claude; and __padros_satir $en ffd38a \uf121 claude 'Claude Code'
+    __padros_satir $en ffd38a \uf02d 'asya [soru]' 'ikinci beynin'
     __padros_satir $en ffd38a \uf0c1 kopru 'bilgisayarla dosya, pano'
     __padros_satir $en ffd38a \uf132 vpn "WireGuard'ı aç"
     __padros_baslik $en 8fe3b4 Sistem ├ ┤
@@ -1270,6 +1275,129 @@ isim() {
   ad=$(cat "$ISIM"); de "${ad:+Merhaba $ad. }Selam bir sonraki açılışta değişir."
 }
 
+# --- asya: ikinci beyin. Bir git deposundaki notları çeker, Claude Code'u içinde açar.
+
+BEYIN_YETKI=(-c credential.https://github.com.helper= -c credential.https://github.com.helper='!gh auth git-credential')
+
+# Kimliksiz git her çekmede makine adını DNS'ten sorar; kötü ağda uzun süre bekler. Kullanıcının kimliği varsa o geçerlidir.
+beyin_kimlik() { # ad eposta
+  if git -C "${BEYIN_YER:-$HOME}" config user.email >/dev/null 2>&1; then
+    unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+  else
+    export GIT_AUTHOR_NAME=$1 GIT_AUTHOR_EMAIL=$2 GIT_COMMITTER_NAME=$1 GIT_COMMITTER_EMAIL=$2
+  fi
+}
+
+beyin_yaz() {
+  local y=${1//[[:cntrl:]]/}
+  y="${y#"${y%%[![:space:]]*}"}"; y="${y%"${y##*[![:space:]]}"}"
+  case $y in
+    -*) uyar "Geçersiz yol: $y"; return 1 ;;
+    '~'|'~/'*) y="$HOME${y#\~}" ;;
+    ./*|../*|.|..) y=$(realpath -m -- "$y") ;;
+  esac
+  mkdir -p "$(dirname "$BEYIN")" && printf '%s\n' "$y" > "$BEYIN"
+}
+
+beyin_sor() {
+  local y
+  { : < /dev/tty; } 2>/dev/null || return 1
+  { printf '\e[38;2;197;164;255m•\e[0m İkinci beyin yolu? Notlarının GitHub deposu (ad/depo) ya da telefondaki klasörü.\n'
+    printf '  Yoksa boş bırak; sonra: asya yol\n  ❯ '; } > /dev/tty
+  IFS= read -r y < /dev/tty || return 1
+  beyin_yaz "$y"
+}
+
+# Kayıtlı yerin klasörünü BEYIN_YER'e koyar; depo henüz inmediyse indirir.
+beyin_bul() {
+  local y ad
+  y=$(cat "$BEYIN" 2>/dev/null)
+  if [ -z "$y" ]; then
+    beyin_sor && y=$(cat "$BEYIN") && [ -n "$y" ] || { uyar "İkinci beyin yolu yok. Ayarla: asya yol ad/depo"; return 1; }
+  fi
+  case $y in
+    /*) BEYIN_YER=$y; [ -d "$y" ] || { uyar "Klasör yok: $y. Değiştir: asya yol"; return 1; }; return 0 ;;
+  esac
+  ad=${y%/}; ad=${ad##*[/:]}; ad=${ad%.git}
+  case $ad in ''|.|..) uyar "Depo adı anlaşılmadı: $y. Değiştir: asya yol"; return 1 ;; esac
+  BEYIN_YER="$HOME/Projects/$ad"
+  [ ! -e "$BEYIN_YER" ] || return 0
+  de "İkinci beyin iniyor: $y"
+  mkdir -p "$HOME/Projects" || return 1
+  case $y in
+    *:*) git "${BEYIN_YETKI[@]}" clone -- "$y" "$BEYIN_YER" ;;
+    *) gh auth status >/dev/null 2>&1 || gh auth login || return 1
+       gh repo clone "$y" "$BEYIN_YER" ;;
+  esac || { uyar "İndirilemedi: $y. Yolu değiştir: asya yol"; return 1; }
+}
+
+# Yalnız ileri sarar: telefondaki değişikliğin üstüne yazmaz, kendiliğinden birleştirmez.
+beyin_cek() {
+  git -C "$BEYIN_YER" rev-parse -q --verify '@{u}' >/dev/null 2>&1 || { uyar "Uzak deposu yok, çekmeden açıyorum."; return 0; }
+  if ! GIT_TERMINAL_PROMPT=0 timeout 60 git -C "$BEYIN_YER" "${BEYIN_YETKI[@]}" fetch -q; then
+    uyar "GitHub'a ulaşılamadı; telefondaki son hâli açıyorum."
+  elif ! git -C "$BEYIN_YER" merge -q --ff-only '@{u}' >/dev/null 2>&1; then
+    uyar "Yeni notlar alınamadı: telefonda gönderilmemiş değişiklik var. Önce: asya push"
+  else
+    tamam "Notlar güncel: $(git -C "$BEYIN_YER" log -1 --format='%cd' --date=format:'%d.%m.%Y %H:%M')"
+  fi
+}
+
+beyin_gonder() {
+  local k
+  git -C "$BEYIN_YER" rev-parse -q --verify '@{u}' >/dev/null 2>&1 || { uyar "$BEYIN_YER bir uzak depoya bağlı değil."; return 1; }
+  if [ -e "$(git -C "$BEYIN_YER" rev-parse --absolute-git-dir)/MERGE_HEAD" ] && [ -n "$(git -C "$BEYIN_YER" diff --name-only --diff-filter=U)" ]; then
+    uyar "Yarım kalmış bir birleştirme var. Çözdürmek için: asya"; return 1
+  fi
+  if ! git -C "$BEYIN_YER" config user.email >/dev/null; then
+    k=$(gh api user -q '.login + " " + (.id|tostring)' 2>/dev/null)
+    [ -n "$k" ] || k="termux-padros 0"
+    beyin_kimlik "${k% *}" "${k#* }+${k% *}@users.noreply.github.com"
+  fi
+  git -C "$BEYIN_YER" add -A || return 1
+  if ! git -C "$BEYIN_YER" diff --cached --quiet; then
+    git -C "$BEYIN_YER" --no-pager diff --cached --stat
+    git -C "$BEYIN_YER" commit -q -m "telefon: $(date '+%Y-%m-%d %H:%M')" || return 1
+  fi
+  git -C "$BEYIN_YER" "${BEYIN_YETKI[@]}" fetch -q || { uyar "GitHub'a ulaşılamadı. Değişiklikler telefonda duruyor; sonra yine: asya push"; return 1; }
+  if ! git -C "$BEYIN_YER" merge -q --no-edit '@{u}' >/dev/null 2>&1; then
+    k=$(git -C "$BEYIN_YER" diff --name-only --diff-filter=U)
+    git -C "$BEYIN_YER" merge --abort 2>/dev/null
+    uyar "Aynı yer iki cihazda da değişmiş: ${k:-birleştirilemedi}"
+    echo "  Hiçbir şey kaybolmadı. Çözdürmek için: asya '@{u} dalını birleştir, çatışmaları iki tarafı da koruyarak çöz'"
+    echo "  Sonra yine: asya push"
+    return 1
+  fi
+  if [ "$(git -C "$BEYIN_YER" rev-list --count '@{u}..HEAD')" = 0 ]; then tamam "Gönderilecek değişiklik yok."; return 0; fi
+  git -C "$BEYIN_YER" "${BEYIN_YETKI[@]}" -c push.default=upstream push -q || { uyar "Gönderilemedi. Değişiklikler telefonda duruyor."; return 1; }
+  tamam "İkinci beyin gönderildi."
+}
+
+asya() {
+  export PATH="$HOME/.local/bin:$PATH"
+  beyin_kimlik termux-padros termux-padros@localhost
+  case "${1-}" in
+    yol)
+      shift
+      if [ $# -gt 0 ]; then beyin_yaz "$*"; else beyin_sor; fi || { uyar "Yol kaydedilemedi."; return 1; }
+      de "İkinci beyin: $(cat "$BEYIN")"; return ;;
+    push|gonder|gönder) beyin_bul && beyin_kimlik termux-padros termux-padros@localhost && beyin_gonder; return ;;
+    yardim|yardım|-h|--help)
+      echo "asya            notları GitHub'dan çeker, Claude Code'u ikinci beyninde açar"
+      echo "asya <soru>     aynısı, soruyla başlar: asya turna ne durumda"
+      echo "asya push       telefondaki değişiklikleri gönderir"
+      echo "asya yol [yer]  ikinci beyin yolu: GitHub deposu (ad/depo) ya da klasör"
+      return ;;
+  esac
+  calisir claude || { uyar "Claude Code kurulu değil. Kur: bash ~/.termux/termux-padros.sh claude"; return 1; }
+  beyin_bul && beyin_cek && cd "$BEYIN_YER" || return 1
+  local ek="Kullanıcı telefonda, Termux'ta. Burası onun ikinci beyni. Cevapları dar ekrana göre kısa tut. Notları doğrudan düzenleyebilirsin; bilgisayardaki hook'lar ve python araçları burada yok, onları çalıştırmayı deneme. git push ve pull yapma: kullanıcı değişiklikleri 'asya push' ile gönderir."
+  case "${1-}" in
+    ''|-*) exec claude --append-system-prompt "$ek" "$@" ;;
+    *) exec claude --append-system-prompt "$ek" "$*" ;;
+  esac
+}
+
 # --- işler
 
 durum() {
@@ -1282,7 +1410,7 @@ durum() {
     y=$(PATH="$HOME/.local/bin:$PATH" command -v "$k") || { eksik+=("$k"); continue; }
     # Var olması yetmez: açılmayan program da eksiktir.
     case $k in
-      ae) "$y" -V ;; gez) "$y" --surum ;; ssh) "$y" -V ;; mehtap) "$y" -h ;; tmux) "$y" -V ;; guncelle|doktor) [ -s "$KOPYA" ] ;; *) "$y" --version ;;
+      ae) "$y" -V ;; gez) "$y" --surum ;; ssh) "$y" -V ;; mehtap) "$y" -h ;; tmux) "$y" -V ;; guncelle|doktor|asya) [ -s "$KOPYA" ] ;; *) "$y" --version ;;
     esac </dev/null >/dev/null 2>&1 || eksik+=("$k (açılmıyor)")
   done
   [ -s "$HOME/.config/fish/conf.d/padros.fish" ] || eksik+=("fish ayarı")
@@ -1304,7 +1432,7 @@ kur() {
   timeout 5 termux-wake-lock >/dev/null 2>&1; trap 'timeout 5 termux-wake-unlock >/dev/null 2>&1' EXIT
 
   # Yalnız ilk kurulumda, uzun işler başlamadan sorulur.
-  [ -e "$ISIM" ] || isim_sor
+  [ -e "$ISIM" ] || { isim_sor; [ -e "$BEYIN" ] || beyin_sor; }
   adim "Ayarlar ve komutlar" ayarlar
   adim "Yarım kalmış kurulum varsa onar" onar
   if adim "Paket listeleri" listeler; then
@@ -1398,6 +1526,7 @@ yedek_listesi() {
 # yedek gonder bunları gönderir. Her satır ev klasörüne göre bir dosya ya da klasör; olmayan atlanır.
 notlar
 .config/padros/isim
+.config/padros/beyin
 .config/padros/yedek-liste
 .config/ozel-gunler
 .config/fish/config.fish
@@ -1510,11 +1639,11 @@ geri() {
     de "Claude Code verileri padros-claude ortamında kaldı."
   fi
   ! calisir mehtap || mehtap kapat
-  for d in doktor dosya; do
+  for d in doktor dosya asya; do
     grep -qxF '# Padros Script' "$PREFIX/bin/$d" 2>/dev/null && rm -f "$PREFIX/bin/$d"
   done
   rm -f "$HOME/.config/padros/yazi/keymap.toml"
-  rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM" "$MEHTAP" "$MASAUSTU" "$MENU" "$MASA" "$DUZEN"
+  rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM" "$BEYIN" "$MEHTAP" "$MASAUSTU" "$MENU" "$MASA" "$DUZEN"
   rm -rf "$HOME/.cache/padros"
   fetch_bizim && rm -f "$FETCH" "$FETCH_LOGO.sh" "$FETCH_LOGO.txt"
   mv "$YEDEK" "$YEDEK-$(date +%Y%m%d-%H%M%S)"
@@ -1540,8 +1669,9 @@ ana() {
     durum) durum ;;
     isim) shift; isim "$@" ;;
     yedek) shift; yedek "$@" ;;
+    asya) shift; asya "$@" ;;
     geri) geri ;;
-    *) sed -n '5,10s/^# \{0,1\}//p' "$0"; return 2 ;;
+    *) sed -n '5,11s/^# \{0,1\}//p' "$0"; return 2 ;;
   esac
 }
 
