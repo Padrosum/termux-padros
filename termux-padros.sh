@@ -6,17 +6,17 @@
 #   bash termux-padros.sh guncelle  son sürümü indir, her şeyi yükselt
 #   bash termux-padros.sh durum     ne kurulu, ne eksik
 #   bash termux-padros.sh isim AD   selamdaki adı değiştir
-#   bash termux-padros.sh asya [yol|push]  ikinci beynini Claude ile aç / yerini değiştir / gönder
+#   bash termux-padros.sh asya [yol|push]  ikinci beynini OpenCode ile aç / yerini değiştir / gönder
 #   bash termux-padros.sh yedek gonder|al  notları ve ayarları şifreli olarak gizli GitHub deposuna koy / geri getir
 #   bash termux-padros.sh geri      ilk kurulumdan önceki ayarlara dön
 #
 # Her adım kendi başınadır: biri takılırsa ötekiler sürer, sonda neyin eksik kaldığı yazılır.
-# PADROS_CLAUDE_YOK=1 verilirse Claude Code ve Alpine atlanır.
+# Claude Code isteğe bağlıdır: bash termux-padros.sh claude
 # PADROS_DILSIZ=1 verilirse Rust, Ruby ve Python atlanır.
 set -uo pipefail
 umask 022   # bazı telefonlarda 077; dpkg-deb 700 izinli klasörden paket yapmaz
 
-SURUM=2.13
+SURUM=2.14
 # Yalnız sınamayı geçen etiketli sürümler burada yayımlanır (.github/workflows/termux.yml).
 KENDI=https://github.com/Padrosum/termux-padros/releases/latest/download/termux-padros.sh
 ANA_AYNA=https://packages-cf.termux.dev/apt/termux-main/
@@ -46,6 +46,7 @@ DILLER=(rust ruby python)
 DOSYA_PAKETLERI=(yazi 7zip chafa file termux-tools)
 KOMUTLAR=(yazi chafa file dosya doktor asya fish git gh fzf zoxide eza bat rg fd nvim hx lazygit ssh gawk curl ae gez guncelle rustc cargo ruby python paylas mehtap fastfetch tor age tmux izle ajan kopru)
 [ "$(uname -m)" != aarch64 ] || KOMUTLAR+=(ajan-zeka)   # model yalnız arm64 için
+case $(uname -m) in aarch64|x86_64) KOMUTLAR+=(opencode) ;; esac   # Termux'ta 32 bit paketi yok
 
 FONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.tar.xz
 FONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
@@ -206,6 +207,13 @@ claude_kur() {
 exec proot-distro login padros-claude --work-dir "$PWD" -- env -u ANDROID_ROOT /root/.local/bin/claude "$@"
 BASLAT
 }
+
+# Termux'un kendi paketi: Alpine ve PRoot istemez.
+opencode_kur() {
+  case $(dpkg --print-architecture) in aarch64|x86_64) ;; *) uyar "OpenCode bu mimaride yok"; return 0 ;; esac
+  paket_kur opencode
+}
+claude_bizim() { grep -qxF '# Padros Claude başlatıcısı' "$HOME/.local/bin/claude" 2>/dev/null; }
 
 kopru_kur() { ae -S aether/kopru --needed --noconfirm; }
 
@@ -801,8 +809,9 @@ izle|izle|İzle|bellek, süreçler
 lazygit|lazygit|Lazygit|git arayüzü
 hx|hx|Helix|düzenleyici
 ajan-zeka|ajan-zeka|Ajana söyle|cümleyle komut
+opencode|opencode|OpenCode|proje klasöründe çalış
 claude|claude|Claude Code|proje klasöründe çalış
-asya|asya|Asya|ikinci beynin, Claude ile
+asya|asya|Asya|ikinci beynin
 L
   while IFS='|' read -r a k ad d; do s "$a" "$k" "$Y" $'\uf085' "$ad" "$d"; done <<'L'
 kos|fastfetch|fastfetch|cihaz bilgisi
@@ -1149,6 +1158,7 @@ function padros -d 'Komut listesi'
     __padros_satir $en ffd38a \uf0ac 'gez [adres]' 'Tor üstünden gezin'
     __padros_satir $en ffd38a \uf1e0 'paylas <ad>' 'QR ile paylaş'
     __padros_satir $en ffd38a \uf075 'ajan [söz]' 'feneri aç, pil kaç'
+    type -q opencode; and __padros_satir $en ffd38a \uf121 opencode 'yapay zekâyla kod'
     type -q claude; and __padros_satir $en ffd38a \uf121 claude 'Claude Code'
     __padros_satir $en ffd38a \uf02d 'asya [soru]' 'ikinci beynin'
     __padros_satir $en ffd38a \uf0c1 kopru 'bilgisayarla dosya, pano'
@@ -1277,7 +1287,7 @@ isim() {
   ad=$(cat "$ISIM"); de "${ad:+Merhaba $ad. }Selam bir sonraki açılışta değişir."
 }
 
-# --- asya: ikinci beyin. Bir git deposundaki notları çeker, Claude Code'u içinde açar.
+# --- asya: ikinci beyin. Bir git deposundaki notları çeker, OpenCode'u içinde açar.
 
 BEYIN_YETKI=(-c credential.https://github.com.helper= -c credential.https://github.com.helper='!gh auth git-credential')
 
@@ -1385,18 +1395,33 @@ asya() {
       de "İkinci beyin: $(cat "$BEYIN")"; return ;;
     push|gonder|gönder) beyin_bul && beyin_kimlik termux-padros termux-padros@localhost && beyin_gonder; return ;;
     yardim|yardım|-h|--help)
-      echo "asya            notları GitHub'dan çeker, Claude Code'u ikinci beyninde açar"
+      echo "asya            notları GitHub'dan çeker, OpenCode'u ikinci beyninde açar"
       echo "asya <soru>     aynısı, soruyla başlar: asya turna ne durumda"
       echo "asya push       telefondaki değişiklikleri gönderir"
       echo "asya yol [yer]  ikinci beyin yolu: GitHub deposu (ad/depo) ya da klasör"
       return ;;
   esac
-  calisir claude || { uyar "Claude Code kurulu değil. Kur: bash ~/.termux/termux-padros.sh claude"; return 1; }
+  calisir opencode || { uyar "OpenCode kurulu değil. Önce: guncelle"; return 1; }
   beyin_bul && beyin_cek && cd "$BEYIN_YER" || return 1
-  local ek="Kullanıcı telefonda, Termux'ta. Burası onun ikinci beyni. Cevapları dar ekrana göre kısa tut. Notları doğrudan düzenleyebilirsin; bilgisayardaki hook'lar ve python araçları burada yok, onları çalıştırmayı deneme. git push ve pull yapma: kullanıcı değişiklikleri 'asya push' ile gönderir."
+  local model=
+  yaz .config/padros/asya.md <<'EOF' || return 1
+Kullanıcı telefonda, Termux'ta. Burası onun ikinci beyni. Cevapları dar ekrana göre kısa tut. Notları doğrudan
+düzenleyebilirsin; bilgisayardaki hook'lar ve python araçları burada yok, onları çalıştırmayı deneme. git push ve
+pull yapma: kullanıcı değişiklikleri `asya push` ile gönderir.
+EOF
+  # Hesapsız OpenCode, verisi eğitimde kullanılabilen bir modele düşer; notlar için eğitmeyenini seç.
+  # Liste: https://opencode.ai/docs/zen (Privacy)
+  if ! grep -qsE '"model"[[:space:]]*:' "$HOME/.config/opencode/"opencode.json* &&
+     timeout 15 opencode auth list 2>&1 </dev/null | grep 'No authenticated' >/dev/null; then
+    model=',"model":"opencode/muse-ember-1.1-free"'
+    uyar "Hesap bağlı değil: ücretsiz Muse Ember açılıyor. Yazışman 30 gün saklanır, eğitimde kullanılmaz."
+    echo "  Başka ücretsiz modele geçersen notların eğitimde kullanılabilir."
+  fi
+  # --standalone: arka plan hizmeti bu ayarları görmez.
+  export OPENCODE_CONFIG_CONTENT='{"instructions":["'"$HOME"'/.config/padros/asya.md"],"permissions":[{"action":"shell","resource":"*","effect":"ask"},{"action":"shell","resource":"git push *","effect":"deny"}]'"$model}"
   case "${1-}" in
-    ''|-*) exec claude --append-system-prompt "$ek" "$@" ;;
-    *) exec claude --append-system-prompt "$ek" "$*" ;;
+    ''|-*) exec opencode --standalone "$@" ;;
+    *) exec opencode --standalone --prompt "$*" ;;
   esac
 }
 
@@ -1458,7 +1483,9 @@ kur() {
   ! calisir ruby || adim "paylas (QR ile dosya paylaşma)" paylas_kur
   adim "ajan (telefona Türkçe komut)" ajan_kur
   adim "kopru (bilgisayarla dosya ve pano)" kopru_kur
-  [ -n "${PADROS_DILSIZ-}" ] || [ -n "${PADROS_CLAUDE_YOK-}" ] || adim "Claude Code (Alpine Linux)" claude_kur
+  adim "OpenCode" opencode_kur
+  # Yeni kurulumda Claude gelmez; önceden kurulmuşsa güncel tutulur.
+  ! claude_bizim || [ -n "${PADROS_CLAUDE_YOK-}" ] || adim "Claude Code (Alpine Linux)" claude_kur
   fetch_logo
   calisir fish && chsh -s fish
   yenile
@@ -1645,7 +1672,7 @@ geri() {
     grep -qxF '# Padros Script' "$PREFIX/bin/$d" 2>/dev/null && rm -f "$PREFIX/bin/$d"
   done
   rm -f "$HOME/.config/padros/yazi/keymap.toml"
-  rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM" "$BEYIN" "$MEHTAP" "$MASAUSTU" "$MENU" "$MASA" "$DUZEN"
+  rm -f "$PREFIX/bin/guncelle" "$GUNLUK" "$ISIM" "$BEYIN" "$HOME/.config/padros/asya.md" "$MEHTAP" "$MASAUSTU" "$MENU" "$MASA" "$DUZEN"
   rm -rf "$HOME/.cache/padros"
   fetch_bizim && rm -f "$FETCH" "$FETCH_LOGO.sh" "$FETCH_LOGO.txt"
   mv "$YEDEK" "$YEDEK-$(date +%Y%m%d-%H%M%S)"

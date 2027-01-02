@@ -26,11 +26,11 @@ Cümleni telefonun içinde çalışan küçük bir model anlar, internete çıkm
 
 **Sorunu bul ve onar.** `doktor` paketleri, bağımlılıkları ve ayarları denetler. `doktor onar` yarım kalan paket kurulumlarını tamamlar, eksik temel paketleri kurar ve hatalı Padros Fish ayarını yedekleyip yeniler.
 
-**İkinci beynini yanında taşı.** Notların GitHub’daysa `asya` yaz: son hâlini çeker, Claude Code’u içinde açar. “Projem ne durumda?” diye sor, not aldır; `asya push` ile gönder.
+**İkinci beynini yanında taşı.** Notların GitHub’daysa `asya` yaz: son hâlini çeker, [OpenCode](https://opencode.ai)’u içinde açar. “Projem ne durumda?” diye sor, not aldır; `asya push` ile gönder.
 
-**Claude Code ile çalış.** Proje klasöründe `claude` yaz. İlk açılışta Anthropic hesabınla giriş yap. Padros Script, ARM64 ve x86_64 cihazlarda `proot-distro` ile ayrı bir Alpine Linux ortamı (`padros-claude`) kurar. [Resmî betik](https://claude.ai/install.sh) güncel sürümü oraya indirir. Claude komutları Alpine içinde çalıştırır ve Termux dosyalarına erişebilir. `guncelle` yeni sürüm varsa kurulumu yeniler. Mevcut başka bir `claude` kurulumuna dokunulmaz.
+**Yapay zekâyla kod yaz.** Proje klasöründe `opencode` yaz. Termux’un kendi paketidir. Hesabını `/connect` ile bağlarsın; bağlamazsan ücretsiz modellerle çalışır.
 
-Kurulumu atlamak için `export PADROS_CLAUDE_YOK=1` kullan. Yalnız Claude Code kurulumunu tekrar denemek için `bash ~/.termux/termux-padros.sh claude` çalıştır. `geri` başlatıcıyı kaldırır, oturum verilerini içeren Alpine ortamını korur.
+Claude Code kullanmak istersen `bash ~/.termux/termux-padros.sh claude` onu ayrı bir Alpine ortamına kurar. Önceden kurduysan yerinde kalır, `guncelle` yenilemeyi sürdürür.
 
 **Bilgisayarınla köprü kur.** `kopru esles` ile bir kez eşle; sonra `kopru gonder foto.jpg` dosyanı, `kopru pano` panondaki metni bilgisayarına şifreli geçirir. Aynı Wi-Fi yeter.
 
@@ -53,7 +53,7 @@ Yeni telefonda `yedek al` yaz, geri gelsin.
 
 3. **Adını yaz, bitmesini bekle.** Sonra bildirimden **Exit**'e dokun ve Termux'u yeniden aç.
 
-Claude Code hariç yaklaşık 370 MB indirir ve 1,7 GB yer kaplar. Claude Code ve Alpine için kurulum sırasında ayrıca en az 700 MB boş alan ayır. İlk kurulumda Wi-Fi kullanmanı öneririz. Yarıda kalırsa ikinci satırı yeniden çalıştırman yeterli.
+Yaklaşık 460 MB indirir ve 2 GB yer kaplar. Claude Code'u da istersen onun için ayrıca en az 700 MB boş alan ayır. İlk kurulumda Wi-Fi kullanmanı öneririz. Yarıda kalırsa ikinci satırı yeniden çalıştırman yeterli.
 
 Fener, ses, parlaklık, pil ve bildirimler için **Termux:API** uygulaması da gerekir. Onu Termux'u aldığın yerden kur.
 
@@ -78,7 +78,7 @@ Yalnız masaüstünü istemiyorsan `masaustu kapat` yaz.
 **Bir şey çalışmıyor.** `durum` neyin eksik olduğunu ve nedenini yazar. Çözemezsen çıktısını
 [buraya](https://github.com/Padrosum/termux-padros/issues) ekle.
 
-**Android değişir mi?** Android yerinde kalır. Claude Code için kullanılan Alpine Linux ortamı Termux içinde çalışır.
+**Android değişir mi?** Android yerinde kalır. Her şey Termux’un içinde çalışır.
 
 **Yedek parolamı unutursam?** Yedek açılmaz, biz de açamayız. Parolanı güvenli bir yere yaz.
 

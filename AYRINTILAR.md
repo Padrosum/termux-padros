@@ -17,8 +17,8 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 - `~/.config/fish/conf.d/padros.fish` ve varsayılan kabuk (fish)
 - `hilal` paketi: `gez` tarayıcısı (kendi paket depomuzdan, arm64)
 - `ajan` ve `ajan-zeka` paketleri; ikincisi 63 MB'lık Padros Needle modelini getirir (arm64). İstemezsen: `ae -R ajan-zeka`; ama `guncelle` onu yeniden kurar
-- Rust, Ruby ve Python (Claude Code hariç ilk kurulum yaklaşık 370 MB indirir, 1,7 GB yer kaplar)
-- Claude Code, ayrı bir Alpine ortamında resmî betikle kurulur. Atlamak için kurulumdan önce `export PADROS_CLAUDE_YOK=1` çalıştır. Alpine için gereken proot-distro, Python’a bağlı olduğundan `PADROS_DILSIZ=1` de Claude Code kurulumunu atlar.
+- Rust, Ruby ve Python (OpenCode ile birlikte ilk kurulum yaklaşık 460 MB indirir, 2 GB yer kaplar)
+- OpenCode (Termux paketi, 64 bit). Claude Code isteğe bağlıdır: `bash ~/.termux/termux-padros.sh claude` onu proot-distro ile ayrı bir Alpine ortamına kurar; kuruluysa `guncelle` yeniler, yenilemesin dersen `PADROS_CLAUDE_YOK=1` ver
 - `ae` paketi ve `~/.config/ae/ayar` (paket deposunun adresi)
 - `$PREFIX/bin/guncelle` komutu
 - tmux; ayarı `~/.config/padros/tmux.conf` içinde ayrı durur, kendi `tmux.conf` dosyana dokunulmaz
@@ -46,7 +46,7 @@ Her değişiklik Termux'un ARM Docker ortamında `sina.sh` ile sınanır: temiz 
 | `paylas <dosya>` | Dosya ya da klasörü aynı Wi-Fi'daki cihazlara QR kodla açar |
 | `ajan [cümle]` | Telefona Türkçe komut: `ajan feneri aç`, `ajan pil kaç kaldı`. Cümleyi telefondaki model çözer; okuyan ve zararsız komutlar hemen, ötekiler onayınla çalışır. Kesme işaretli cümleler için yalnız `ajan-zeka` yaz, o sorsun. `ajan yardım` bütün komutlar. Termux:API uygulaması gerekir |
 | `kopru gonder <dosya>` | Dosyayı eşleşmiş bilgisayara gönderir ([kopru](https://github.com/Padrosum/kopru)); kapalıysa sırada bekler. `kopru pano`, `kopru bildir`, `kopru durum`, ilk kez `kopru esles`. Eşleştikten sonra Termux açılınca kendiliğinden çalışır; durdurmak için `kopru kapat` |
-| `asya [soru]` | İkinci beynini GitHub’dan çeker, Claude Code’u içinde açar: `asya turna ne durumda`. `asya push` değişiklikleri gönderir, `asya yol` yerini değiştirir |
+| `asya [soru]` | İkinci beynini GitHub’dan çeker, OpenCode’u içinde açar: `asya turna ne durumda`. `asya push` değişiklikleri gönderir, `asya yol` yerini değiştirir |
 | `vpn` | WireGuard uygulamasını açar |
 | `indir <paket>` | Paket kurar |
 | `indir <link>` | Dosyayı telefonun Download klasörüne indirir (depolama izni yoksa ev klasörüne) |
@@ -97,7 +97,10 @@ Notların bir git deposundaysa (Obsidian kasası gibi) `asya` onu telefonda aça
 - `asya` yalnız çeker, kendiliğinden hiçbir şey göndermez. İnternet yoksa telefondaki son hâli açar.
 - `asya push` depodaki bütün değişiklikleri (`.gitignore` dışında) commit'ler, uzaktakiyle birleştirir ve gönderir. Aynı satır iki
   cihazda da değiştiyse durur, iki hâli de korur.
-- Claude Code gerekir; notlarını okuduğunda içerikleri Anthropic'e gider.
+- Yapay zekâ okuduğu notları seçtiğin modelin sağlayıcısına gönderir. Hesap bağlı değilse ve kendi model ayarın yoksa `asya` ücretsiz
+  Muse Ember'i açar: yazışma 30 gün saklanır, eğitimde kullanılmaz. Öteki ücretsiz modellerin çoğu veriyi eğitimde kullanabilir
+  ([koşullar](https://opencode.ai/docs/zen)).
+- `asya` içinde kabuk komutları onay ister, `git push` kapalıdır.
 
 ## Yedek
 
